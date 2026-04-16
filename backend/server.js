@@ -11,10 +11,12 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 const authRoutes = require('./src/routes/authRoutes');
+const schoolRoutes = require('./src/routes/schoolRoutes');
 
 // Test route
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/schools', schoolRoutes);
 app.get('/', (req, res) => {
   res.json({ 
     message: 'School ERP API chal raha hai!',
