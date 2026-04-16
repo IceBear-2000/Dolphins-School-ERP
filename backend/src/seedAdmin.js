@@ -4,28 +4,28 @@ require('dotenv').config({ path: '../.env' });
 
 async function createSuperAdmin() {
   try {
-    console.log('Super Admin banana shuru...');
+    console.log('Creating Super Admin...');
 
-    // Super Admin role ID dhundho
+    // Find Super Admin role ID
     const roleResult = await query(
       "SELECT id FROM roles WHERE name = 'Super Admin'"
     );
 
     if (roleResult.rows.length === 0) {
-      console.log('Super Admin role nahi mili!');
+      console.log('Super Admin role not found!');
       return;
     }
 
     const roleId = roleResult.rows[0].id;
 
-    // Password encrypt karo
+    // Encrypt password
     const password = 'Admin@12345';
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Super Admin insert karo
+    // Insert Super Admin
     const userResult = await query(
-      `INSERT INTO users 
-        (name, email, mobile, password, role_id, school_id, status) 
+      `INSERT INTO users
+        (name, email, mobile, password, role_id, school_id, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (email) DO NOTHING
        RETURNING id, name, email`,
@@ -41,12 +41,12 @@ async function createSuperAdmin() {
     );
 
     if (userResult.rows.length > 0) {
-      console.log('Super Admin ban gaya!');
+      console.log('Super Admin created successfully!');
       console.log('Email:', userResult.rows[0].email);
       console.log('Password: Admin@12345');
-      console.log('Yeh password baad mein zaroor change karna!');
+      console.log('Make sure to change this password later!');
     } else {
-      console.log('Super Admin pehle se exist karta hai!');
+      console.log('Super Admin already exists!');
     }
 
     process.exit(0);

@@ -12,14 +12,16 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 const authRoutes = require('./src/routes/authRoutes');
 const schoolRoutes = require('./src/routes/schoolRoutes');
+const userRoutes = require('./src/routes/userRoutes');
 
 // Test route
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/schools', schoolRoutes);
+app.use('/api/users', userRoutes);
 app.get('/', (req, res) => {
-  res.json({ 
-    message: 'School ERP API chal raha hai!',
+  res.json({
+    message: 'School ERP API is running!',
     version: '1.0.0',
     status: 'active'
   });
@@ -32,19 +34,19 @@ app.get('/health', (req, res) => {
 
 // 404 handler
 app.use((req, res) => {
-  res.status(404).json({ message: 'Route nahi mili' });
+  res.status(404).json({ message: 'Route not found' });
 });
 
 // Error handler
 app.use((err, req, res, next) => {
   console.error(err.stack);
-  res.status(500).json({ message: 'Server error aa gaya' });
+  res.status(500).json({ message: 'Internal server error' });
 });
 
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
-  console.log(`Server port ${PORT} pe chal raha hai`);
+  console.log(`Server running on port ${PORT}`);
   console.log(`http://localhost:${PORT}`);
 });
 

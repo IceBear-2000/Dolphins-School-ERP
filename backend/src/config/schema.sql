@@ -106,19 +106,19 @@ ON CONFLICT DO NOTHING;
 
 -- Default permissions insert
 INSERT INTO permissions (module, action, description) VALUES
-  ('users', 'view', 'Users dekh sakta hai'),
-  ('users', 'create', 'Naya user bana sakta hai'),
-  ('users', 'edit', 'User edit kar sakta hai'),
-  ('users', 'delete', 'User delete request kar sakta hai'),
-  ('schools', 'view', 'Schools dekh sakta hai'),
-  ('schools', 'create', 'Naya school bana sakta hai'),
-  ('schools', 'edit', 'School edit kar sakta hai'),
-  ('schools', 'toggle', 'School active/inactive kar sakta hai'),
-  ('roles', 'view', 'Roles dekh sakta hai'),
-  ('roles', 'create', 'Naya role bana sakta hai'),
-  ('roles', 'edit', 'Role edit kar sakta hai'),
-  ('roles', 'delete', 'Role delete kar sakta hai'),
-  ('permissions', 'view', 'Permissions dekh sakta hai'),
-  ('permissions', 'grant', 'Permissions de sakta hai'),
-  ('permissions', 'revoke', 'Permissions wapas le sakta hai')
+  ('users', 'view', 'Can view users'),
+  ('users', 'create', 'Can create new users'),
+  ('users', 'edit', 'Can edit users'),
+  ('users', 'delete', 'Can request user deletion'),
+  ('schools', 'view', 'Can view schools'),
+  ('schools', 'create', 'Can create new schools'),
+  ('schools', 'edit', 'Can edit schools'),
+  ('schools', 'toggle', 'Can toggle school status'),
+  ('roles', 'view', 'Can view roles'),
+  ('roles', 'create', 'Can create new roles'),
+  ('roles', 'edit', 'Can edit roles'),
+  ('roles', 'delete', 'Can delete roles'),
+  ('permissions', 'view', 'Can view permissions'),
+  ('permissions', 'grant', 'Can grant permissions'),
+  ('permissions', 'revoke', 'Can revoke permissions')
 ON CONFLICT DO NOTHING;

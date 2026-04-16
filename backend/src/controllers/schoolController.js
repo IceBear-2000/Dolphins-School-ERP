@@ -1,23 +1,23 @@
 const { query } = require('../config/database');
 
-// Sab schools dekho — Super Admin only
+// Get all schools — Super Admin only
 const getAllSchools = async (req, res) => {
   try {
     const result = await query(
-      `SELECT id, name, address, city, state, contact_number, 
+      `SELECT id, name, address, city, state, contact_number,
               email, principal_name, affiliation_board, logo_url,
               academic_year, classes_offered, is_active, created_at
-       FROM schools 
+       FROM schools
        ORDER BY created_at DESC`
     );
     res.json({ success: true, schools: result.rows });
   } catch (error) {
     console.error('getAllSchools error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
+    res.status(500).json({ success: false, message: 'Internal server error' });
   }
 };
 
-// Ek school dekho
+// Get a single school
 const getSchool = async (req, res) => {
   try {
     const { id } = req.params;
@@ -29,16 +29,16 @@ const getSchool = async (req, res) => {
       [id]
     );
     if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'School nahi mili' });
+      return res.status(404).json({ success: false, message: 'School not found' });
     }
     res.json({ success: true, school: result.rows[0] });
   } catch (error) {
     console.error('getSchool error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
+    res.status(500).json({ success: false, message: 'Internal server error' });
   }
 };
 
-// Naya school banao — Super Admin only
+// Create new school — Super Admin only
 const createSchool = async (req, res) => {
   try {
     const {
@@ -48,12 +48,12 @@ const createSchool = async (req, res) => {
     } = req.body;
 
     if (!name) {
-      return res.status(400).json({ success: false, message: 'School name zaroori hai' });
+      return res.status(400).json({ success: false, message: 'School name is required' });
     }
 
     const result = await query(
-      `INSERT INTO schools 
-        (name, address, city, state, contact_number, email, 
+      `INSERT INTO schools
+        (name, address, city, state, contact_number, email,
          principal_name, affiliation_board, academic_year, classes_offered)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
        RETURNING *`,
@@ -65,22 +65,22 @@ const createSchool = async (req, res) => {
     await query(
       `INSERT INTO activity_logs (user_id, action, module, new_data, school_id)
        VALUES ($1, $2, $3, $4, $5)`,
-      [req.user.id, 'CREATE_SCHOOL', 'schools', 
+      [req.user.id, 'CREATE_SCHOOL', 'schools',
        JSON.stringify(result.rows[0]), result.rows[0].id]
     );
 
     res.status(201).json({
       success: true,
-      message: 'School ban gayi!',
+      message: 'School created successfully!',
       school: result.rows[0]
     });
   } catch (error) {
     console.error('createSchool error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
+    res.status(500).json({ success: false, message: 'Internal server error' });
   }
 };
 
-// School update karo — Super Admin only
+// Update school — Super Admin only
 const updateSchool = async (req, res) => {
   try {
     const { id } = req.params;
@@ -90,10 +90,10 @@ const updateSchool = async (req, res) => {
       academic_year, classes_offered
     } = req.body;
 
-    // Pehle purana data lo
+    // Fetch existing data first
     const oldResult = await query('SELECT * FROM schools WHERE id = $1', [id]);
     if (oldResult.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'School nahi mili' });
+      return res.status(404).json({ success: false, message: 'School not found' });
     }
 
     const result = await query(
@@ -112,13 +112,13 @@ const updateSchool = async (req, res) => {
        WHERE id = $11
        RETURNING *`,
       [name, address, city, state, contact_number, email,
-       principal_name, affiliation_board, academic_year, 
+       principal_name, affiliation_board, academic_year,
        classes_offered, id]
     );
 
     // Activity log
     await query(
-      `INSERT INTO activity_logs 
+      `INSERT INTO activity_logs
         (user_id, action, module, old_data, new_data, school_id)
        VALUES ($1,$2,$3,$4,$5,$6)`,
       [req.user.id, 'UPDATE_SCHOOL', 'schools',
@@ -128,16 +128,16 @@ const updateSchool = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'School update ho gayi!',
+      message: 'School updated successfully!',
       school: result.rows[0]
     });
   } catch (error) {
     console.error('updateSchool error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
+    res.status(500).json({ success: false, message: 'Internal server error' });
   }
 };
 
-// School active/inactive karo — Super Admin only
+// Toggle school status — Super Admin only
 const toggleSchoolStatus = async (req, res) => {
   try {
     const { id } = req.params;
@@ -147,7 +147,7 @@ const toggleSchoolStatus = async (req, res) => {
     );
 
     if (schoolResult.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'School nahi mili' });
+      return res.status(404).json({ success: false, message: 'School not found' });
     }
 
     const currentStatus = schoolResult.rows[0].is_active;
@@ -173,12 +173,12 @@ const toggleSchoolStatus = async (req, res) => {
 
     res.json({
       success: true,
-      message: newStatus ? 'School active ho gayi!' : 'School inactive ho gayi!',
+      message: newStatus ? 'School activated successfully!' : 'School deactivated successfully!',
       school: result.rows[0]
     });
   } catch (error) {
     console.error('toggleSchoolStatus error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
+    res.status(500).json({ success: false, message: 'Internal server error' });
   }
 };
 
