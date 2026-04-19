@@ -27,7 +27,8 @@ export default function LoginPage() {
       const { token, user } = response.data;
       setAuth(token, user);
       toast.success('Login successful!');
-      router.push('/dashboard');
+      const forceChange = localStorage.getItem(`force_password_change_${user.id}`);
+      router.push(forceChange ? '/dashboard/change-password' : '/dashboard');
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Login failed');
     } finally {

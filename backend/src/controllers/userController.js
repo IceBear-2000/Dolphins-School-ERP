@@ -9,7 +9,8 @@ const getAllUsers = async (req, res) => {
     let queryText = `
       SELECT u.id, u.name, u.email, u.mobile, u.status,
              u.delete_requested, u.last_login, u.created_at,
-             r.name as role_name,
+             u.photo,
+             r.name as role_name, r.id as role_id,
              s.name as school_name, s.id as school_id
       FROM users u
       JOIN roles r ON u.role_id = r.id
@@ -74,7 +75,7 @@ const getUser = async (req, res) => {
 // Create new user
 const createUser = async (req, res) => {
   try {
-    const { name, email, mobile, role_id, school_id } = req.body;
+    const { name, email, mobile, role_id, school_id, photo } = req.body;
     const isSuperAdmin = req.user.role_name === 'Super Admin';
 
     if (!name || !mobile || !role_id) {
@@ -92,10 +93,10 @@ const createUser = async (req, res) => {
     const hashedPassword = await bcrypt.hash(tempPassword, 12);
 
     const result = await query(
-      `INSERT INTO users (name, email, mobile, password, role_id, school_id, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO users (name, email, mobile, password, role_id, school_id, created_by, photo)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id, name, email, mobile, status`,
-      [name, email, mobile, hashedPassword, role_id, assignedSchoolId, req.user.id]
+      [name, email || null, mobile, hashedPassword, role_id, assignedSchoolId, req.user.id, photo || null]
     );
 
     // Activity log
@@ -357,6 +358,57 @@ const rejectDeleteUser = async (req, res) => {
   }
 };
 
+// Update user
+const updateUser = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, email, mobile, role_id, school_id, photo } = req.body;
+    const isSuperAdmin = req.user.role_name === 'Super Admin';
+
+    const userResult = await query('SELECT * FROM users WHERE id = $1', [id]);
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const targetUser = userResult.rows[0];
+
+    if (!isSuperAdmin && targetUser.school_id !== req.user.school_id) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
+    const result = await query(
+      `UPDATE users SET
+        name = COALESCE($1, name),
+        email = COALESCE($2, email),
+        mobile = COALESCE($3, mobile),
+        role_id = COALESCE($4, role_id),
+        school_id = COALESCE($5, school_id),
+        photo = CASE WHEN $6::text IS NOT NULL THEN $6::text ELSE photo END,
+        updated_at = CURRENT_TIMESTAMP
+       WHERE id = $7
+       RETURNING id, name, email, mobile, status`,
+      [name, email || null, mobile, role_id, school_id, photo || null, id]
+    );
+
+    await query(
+      `INSERT INTO activity_logs (user_id, action, module, old_data, new_data, school_id)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [req.user.id, 'UPDATE_USER', 'users',
+       JSON.stringify(targetUser),
+       JSON.stringify(result.rows[0]),
+       targetUser.school_id]
+    );
+
+    res.json({ success: true, message: 'User updated successfully!', user: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') {
+      return res.status(400).json({ success: false, message: 'Mobile or email already registered' });
+    }
+    console.error('updateUser error:', error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+};
+
 // Delete requests list — Super Admin only
 const getDeleteRequests = async (req, res) => {
   try {
@@ -384,6 +436,7 @@ module.exports = {
   getAllUsers,
   getUser,
   createUser,
+  updateUser,
   suspendUser,
   activateUser,
   requestDeleteUser,

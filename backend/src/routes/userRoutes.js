@@ -4,6 +4,7 @@ const {
   getAllUsers,
   getUser,
   createUser,
+  updateUser,
   suspendUser,
   activateUser,
   requestDeleteUser,
@@ -21,6 +22,7 @@ router.get('/', authorize('Super Admin', 'Branch Admin'), getAllUsers);
 router.get('/delete-requests', superAdminOnly, getDeleteRequests);
 router.get('/:id', authorize('Super Admin', 'Branch Admin'), getUser);
 router.post('/', authorize('Super Admin', 'Branch Admin'), createUser);
+router.put('/:id', authorize('Super Admin', 'Branch Admin'), updateUser);
 
 // User actions
 router.patch('/:id/suspend', authorize('Super Admin', 'Branch Admin'), suspendUser);

@@ -145,4 +145,23 @@ const getMe = async (req, res) => {
   }
 };
 
-module.exports = { login, getMe };
+// Change password
+const changePassword = async (req, res) => {
+  try {
+    const { current_password, new_password } = req.body;
+    const result = await query('SELECT * FROM users WHERE id = $1', [req.user.id]);
+    const user = result.rows[0];
+    const isMatch = await bcrypt.compare(current_password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect' });
+    }
+    const hashedPassword = await bcrypt.hash(new_password, 12);
+    await query('UPDATE users SET password = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [hashedPassword, req.user.id]);
+    res.json({ success: true, message: 'Password changed successfully!' });
+  } catch (error) {
+    console.error('changePassword error:', error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+};
+
+module.exports = { login, getMe, changePassword };
