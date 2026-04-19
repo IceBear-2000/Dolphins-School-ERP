@@ -5,8 +5,8 @@ const getAllSchools = async (req, res) => {
   try {
     const result = await query(
       `SELECT id, name, address, city, state, contact_number,
-              email, principal_name, affiliation_board, logo_url,
-              academic_year, classes_offered, is_active, created_at
+              email, principal_name, affiliation_board, subscription_amount,
+              logo_url, academic_year, classes_offered, is_active, created_at
        FROM schools
        ORDER BY created_at DESC`
     );
@@ -23,8 +23,8 @@ const getSchool = async (req, res) => {
     const { id } = req.params;
     const result = await query(
       `SELECT id, name, address, city, state, contact_number,
-              email, principal_name, affiliation_board, logo_url,
-              academic_year, classes_offered, is_active, created_at
+              email, principal_name, affiliation_board, subscription_amount,
+              logo_url, academic_year, classes_offered, is_active, created_at
        FROM schools WHERE id = $1`,
       [id]
     );
@@ -43,7 +43,7 @@ const createSchool = async (req, res) => {
   try {
     const {
       name, address, city, state, contact_number,
-      email, principal_name, affiliation_board,
+      email, principal_name, affiliation_board, subscription_amount,
       academic_year, classes_offered
     } = req.body;
 
@@ -54,11 +54,13 @@ const createSchool = async (req, res) => {
     const result = await query(
       `INSERT INTO schools
         (name, address, city, state, contact_number, email,
-         principal_name, affiliation_board, academic_year, classes_offered)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         principal_name, affiliation_board, subscription_amount,
+         academic_year, classes_offered)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
        RETURNING *`,
       [name, address, city, state, contact_number, email,
-       principal_name, affiliation_board, academic_year, classes_offered]
+       principal_name, affiliation_board,
+       subscription_amount || null, academic_year, classes_offered]
     );
 
     // Activity log
@@ -86,7 +88,7 @@ const updateSchool = async (req, res) => {
     const { id } = req.params;
     const {
       name, address, city, state, contact_number,
-      email, principal_name, affiliation_board,
+      email, principal_name, affiliation_board, subscription_amount,
       academic_year, classes_offered
     } = req.body;
 
@@ -106,13 +108,15 @@ const updateSchool = async (req, res) => {
         email = COALESCE($6, email),
         principal_name = COALESCE($7, principal_name),
         affiliation_board = COALESCE($8, affiliation_board),
-        academic_year = COALESCE($9, academic_year),
-        classes_offered = COALESCE($10, classes_offered),
+        subscription_amount = $9,
+        academic_year = COALESCE($10, academic_year),
+        classes_offered = COALESCE($11, classes_offered),
         updated_at = CURRENT_TIMESTAMP
-       WHERE id = $11
+       WHERE id = $12
        RETURNING *`,
       [name, address, city, state, contact_number, email,
-       principal_name, affiliation_board, academic_year,
+       principal_name, affiliation_board,
+       subscription_amount || null, academic_year,
        classes_offered, id]
     );
 

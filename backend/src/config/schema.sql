@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS schools (
   email VARCHAR(255),
   principal_name VARCHAR(255),
   affiliation_board VARCHAR(255),
+  subscription_amount NUMERIC(12,2),
   logo_url TEXT,
   academic_year VARCHAR(20),
   classes_offered TEXT[],
