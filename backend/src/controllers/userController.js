@@ -93,8 +93,8 @@ const createUser = async (req, res) => {
     const hashedPassword = await bcrypt.hash(tempPassword, 12);
 
     const result = await query(
-      `INSERT INTO users (name, email, mobile, password, role_id, school_id, created_by, photo)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO users (name, email, mobile, password, role_id, school_id, created_by, photo, must_change_password)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)
        RETURNING id, name, email, mobile, status`,
       [name, email || null, mobile, hashedPassword, role_id, assignedSchoolId, req.user.id, photo || null]
     );

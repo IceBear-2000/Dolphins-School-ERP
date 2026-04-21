@@ -1,78 +1,193 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { getUser, clearAuth } from '@/lib/auth';
+import { getUser, clearAuth, getMustChangePassword } from '@/lib/auth';
+import api from '@/lib/api';
 import {
   LayoutDashboard,
   School,
   Users,
   Shield,
   Key,
+  Settings2,
+  Settings,
+  Activity,
+  UserCircle,
   LogOut,
   Menu,
   X,
   GraduationCap,
-  ChevronRight,
+  ChevronDown,
+  Bell,
+  Trash2,
+  LockKeyhole,
 } from 'lucide-react';
 
-const menuItems = [
-  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', roles: ['Super Admin', 'Branch Admin', 'Teacher', 'Student', 'Parent'] },
-  { href: '/dashboard/schools', icon: School, label: 'Schools', roles: ['Super Admin'] },
-  { href: '/dashboard/users', icon: Users, label: 'Users', roles: ['Super Admin', 'Branch Admin'] },
-  { href: '/dashboard/roles', icon: Shield, label: 'Roles', roles: ['Super Admin'] },
-  { href: '/dashboard/permissions', icon: Key, label: 'Permissions', roles: ['Super Admin', 'Branch Admin'] },
-];
+/* ─── types ─── */
+interface Notification {
+  id: string;
+  type: 'delete_request' | 'locked';
+  title: string;
+  desc: string;
+  href: string;
+  time?: string;
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
+  const router   = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser]           = useState<any>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  /* nav collapse state */
+  const [adminOpen, setAdminOpen] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = localStorage.getItem('nav_admin_open');
+    return saved === null ? true : saved === 'true';
+  });
+  const [usersOpen, setUsersOpen] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = localStorage.getItem('nav_users_open');
+    return saved === null ? true : saved === 'true';
+  });
+
+  /* notifications */
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [bellOpen, setBellOpen]   = useState(false);
+  const bellRef                   = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const u = getUser();
-    if (!u) {
-      router.push('/login');
+    if (!u) { router.push('/login'); return; }
+    if (getMustChangePassword() && pathname !== '/dashboard/change-password') {
+      router.push('/dashboard/change-password');
       return;
     }
     setUser(u);
+  }, [pathname]);
+
+  /* fetch notifications once user is known, then every 60 s */
+  useEffect(() => {
+    if (!user) return;
+    fetchNotifications(user);
+    const id = setInterval(() => fetchNotifications(user), 60_000);
+    return () => clearInterval(id);
+  }, [user]);
+
+  /* close bell dropdown on outside click */
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
+        setBellOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const handleLogout = () => {
-    clearAuth();
-    router.push('/login');
+  const fetchNotifications = async (u: any) => {
+    const isSuperAdmin = u.role === 'Super Admin';
+    const canManage    = isSuperAdmin || u.role === 'Branch Admin';
+    if (!canManage) return;
+
+    const items: Notification[] = [];
+
+    try {
+      /* locked accounts */
+      const usersRes = await api.get('/users');
+      const locked: any[] = (usersRes.data.users ?? []).filter(
+        (usr: any) => usr.locked_until && new Date(usr.locked_until) > new Date()
+      );
+      locked.forEach((usr: any) => {
+        items.push({
+          id:    `locked-${usr.id}`,
+          type:  'locked',
+          title: 'Account Locked',
+          desc:  `${usr.name} is locked out`,
+          href:  '/dashboard/users',
+          time:  usr.locked_until,
+        });
+      });
+
+      /* delete requests — Super Admin only */
+      if (isSuperAdmin) {
+        const delRes = await api.get('/users/delete-requests');
+        const reqs: any[] = delRes.data.requests ?? [];
+        reqs.forEach((r: any) => {
+          items.push({
+            id:    `del-${r.id}`,
+            type:  'delete_request',
+            title: 'Delete Request',
+            desc:  `${r.name} — requested by ${r.requested_by_name ?? 'admin'}`,
+            href:  '/dashboard/users',
+            time:  r.delete_requested_at,
+          });
+        });
+      }
+    } catch {
+      // silent — don't break layout
+    }
+
+    setNotifications(items);
   };
 
-  const filteredMenu = menuItems.filter(
-    (item) => user && item.roles.includes(user.role)
-  );
+  const toggleAdmin = () => {
+    const next = !adminOpen;
+    setAdminOpen(next);
+    localStorage.setItem('nav_admin_open', String(next));
+  };
+  const toggleUsers = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const next = !usersOpen;
+    setUsersOpen(next);
+    localStorage.setItem('nav_users_open', String(next));
+  };
+  const handleLogout = () => { clearAuth(); router.push('/login'); };
 
   if (!user) return null;
+
+  const role         = user.role;
+  const isSuperAdmin = role === 'Super Admin';
+  const isBranchAdmin = role === 'Branch Admin';
+  const canManage    = isSuperAdmin || isBranchAdmin;
+  const isUsersChildActive = pathname === '/dashboard/roles' || pathname === '/dashboard/permissions';
+
+  const NavLink = ({ href, icon: Icon, label, indent }: {
+    href: string; icon: React.ElementType; label: string; indent: string;
+  }) => {
+    const isActive = pathname === href;
+    return (
+      <Link
+        href={href}
+        onClick={() => setSidebarOpen(false)}
+        className={`flex items-center gap-2.5 py-2 pr-3 rounded-xl text-sm font-medium transition-all duration-150 group ${indent} ${
+          isActive ? 'text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+        }`}
+        style={isActive ? { background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' } : {}}
+      >
+        <Icon className={`h-4 w-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-gray-400 group-hover:text-gray-600'}`} />
+        {label}
+      </Link>
+    );
+  };
+
+  const unread = notifications.length;
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
 
-      {/* Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-100 shadow-sm flex flex-col transform transition-transform duration-200 lg:translate-x-0 lg:static lg:inset-auto ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
+      {/* ── Sidebar ── */}
+      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-100 shadow-sm flex flex-col transform transition-transform duration-200 lg:translate-x-0 lg:static lg:inset-auto ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+
         {/* Logo */}
         <div className="h-16 flex items-center gap-3 px-6 border-b border-gray-100">
-          <div
-            className="h-8 w-8 rounded-lg flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-          >
+          <div className="h-8 w-8 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}>
             <GraduationCap className="h-4 w-4 text-white" />
           </div>
           <span className="font-bold text-gray-900">School ERP</span>
-          <button
-            className="ml-auto lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-          >
+          <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
             <X className="h-5 w-5 text-gray-400" />
           </button>
         </div>
@@ -80,10 +195,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* User info */}
         <div className="px-4 py-4 border-b border-gray-100">
           <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50">
-            <div
-              className="h-9 w-9 rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
-              style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-            >
+            <div className="h-9 w-9 rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0" style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}>
               {user.name?.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
@@ -94,35 +206,46 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
-          {filteredMenu.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 group ${
-                  isActive
-                    ? 'text-white shadow-sm'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }`}
-                style={isActive ? { background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' } : {}}
-              >
-                <item.icon className={`h-4 w-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-gray-400 group-hover:text-gray-600'}`} />
-                {item.label}
-                {isActive && <ChevronRight className="h-3 w-3 ml-auto text-white/70" />}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 px-3 py-4 overflow-y-auto">
+          <button onClick={toggleAdmin} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all duration-150">
+            <Settings2 className="h-4 w-4 text-gray-500 flex-shrink-0" />
+            Admin Settings
+            <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 transition-transform duration-200 ${adminOpen ? '' : '-rotate-90'}`} />
+          </button>
+
+          <div className={`overflow-hidden transition-all duration-200 ${adminOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
+            <div className="mt-0.5 space-y-0.5">
+              {isSuperAdmin && <NavLink href="/dashboard" icon={LayoutDashboard} label="Dashboard" indent="pl-6" />}
+              {isSuperAdmin && <NavLink href="/dashboard/schools" icon={School} label="School" indent="pl-6" />}
+              {canManage    && <NavLink href="/dashboard/school-settings" icon={Settings} label="School Settings" indent="pl-6" />}
+              {canManage    && <NavLink href="/dashboard/activity-logs"   icon={Activity} label="Activity Logs"   indent="pl-6" />}
+
+              {canManage && (
+                <>
+                  <button
+                    onClick={toggleUsers}
+                    className={`w-full flex items-center gap-2.5 pl-6 pr-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${isUsersChildActive ? 'bg-indigo-50 text-indigo-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                  >
+                    <Users className={`h-4 w-4 flex-shrink-0 ${isUsersChildActive ? 'text-indigo-500' : 'text-gray-400'}`} />
+                    Users
+                    <ChevronDown className={`h-3.5 w-3.5 ml-auto transition-transform duration-200 ${isUsersChildActive ? 'text-indigo-400' : 'text-gray-400'} ${usersOpen ? '' : '-rotate-90'}`} />
+                  </button>
+                  <div className={`overflow-hidden transition-all duration-200 ${usersOpen ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0'}`}>
+                    <div className="mt-0.5 space-y-0.5">
+                      {isSuperAdmin && <NavLink href="/dashboard/roles"       icon={Shield} label="Roles"       indent="pl-10" />}
+                      <NavLink       href="/dashboard/permissions" icon={Key}    label="Permissions" indent="pl-10" />
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
         </nav>
 
-        {/* Logout */}
-        <div className="px-4 py-4 border-t border-gray-100">
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 w-full transition-all duration-150"
-          >
+        {/* Profile + Logout */}
+        <div className="px-4 py-4 border-t border-gray-100 space-y-1">
+          <NavLink href="/dashboard/profile" icon={UserCircle} label="Profile" indent="px-3" />
+          <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 w-full transition-all duration-150">
             <LogOut className="h-4 w-4" />
             Sign out
           </button>
@@ -130,39 +253,101 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/20 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+      {sidebarOpen && <div className="fixed inset-0 z-40 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
-      {/* Main content */}
+      {/* ── Main content ── */}
       <div className="flex-1 flex flex-col min-w-0">
 
         {/* Top bar */}
         <header className="h-16 bg-white border-b border-gray-100 flex items-center gap-4 px-6 sticky top-0 z-30">
-          <button
-            className="lg:hidden"
-            onClick={() => setSidebarOpen(true)}
-          >
+          <button className="lg:hidden" onClick={() => setSidebarOpen(true)}>
             <Menu className="h-5 w-5 text-gray-500" />
           </button>
 
           <div className="flex-1" />
 
-          <div className="flex items-center gap-3">
+          {/* Bell */}
+          {canManage && (
+            <div ref={bellRef} className="relative">
+              <button
+                onClick={() => setBellOpen(o => !o)}
+                className="relative p-2 rounded-xl hover:bg-gray-100 transition-colors"
+              >
+                <Bell className={`h-5 w-5 ${unread > 0 ? 'text-indigo-600' : 'text-gray-400'}`} />
+                {unread > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-red-500 flex items-center justify-center text-white text-[10px] font-bold">
+                    {unread > 9 ? '9+' : unread}
+                  </span>
+                )}
+              </button>
+
+              {/* Dropdown */}
+              {bellOpen && (
+                <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
+                  {/* Header */}
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                    <p className="text-sm font-semibold text-gray-900">
+                      Notifications {unread > 0 && <span className="ml-1 text-xs text-gray-400">({unread})</span>}
+                    </p>
+                    {unread > 0 && (
+                      <button
+                        onClick={() => { setNotifications([]); setBellOpen(false); }}
+                        className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  {/* List */}
+                  <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
+                    {notifications.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-10 text-center">
+                        <Bell className="h-8 w-8 text-gray-200 mb-2" />
+                        <p className="text-sm text-gray-400">No new notifications</p>
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <Link
+                          key={n.id}
+                          href={n.href}
+                          onClick={() => setBellOpen(false)}
+                          className="flex items-start gap-3 px-4 py-3 hover:bg-gray-50 transition-colors"
+                        >
+                          <div className={`mt-0.5 h-8 w-8 rounded-xl flex items-center justify-center flex-shrink-0 ${n.type === 'delete_request' ? 'bg-red-100' : 'bg-amber-100'}`}>
+                            {n.type === 'delete_request'
+                              ? <Trash2     className="h-4 w-4 text-red-500" />
+                              : <LockKeyhole className="h-4 w-4 text-amber-600" />
+                            }
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-gray-900">{n.title}</p>
+                            <p className="text-xs text-gray-500 truncate">{n.desc}</p>
+                            {n.time && (
+                              <p className="text-[10px] text-gray-400 mt-0.5">
+                                {new Date(n.time).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                              </p>
+                            )}
+                          </div>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Avatar */}
+          <Link href="/dashboard/profile" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
             <div className="text-right hidden sm:block">
               <p className="text-sm font-semibold text-gray-900">{user.name}</p>
               <p className="text-xs text-gray-500">{user.school_name || 'All Schools'}</p>
             </div>
-            <div
-              className="h-9 w-9 rounded-full flex items-center justify-center text-white text-sm font-bold"
-              style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-            >
+            <div className="h-9 w-9 rounded-full flex items-center justify-center text-white text-sm font-bold" style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}>
               {user.name?.charAt(0).toUpperCase()}
             </div>
-          </div>
+          </Link>
         </header>
 
         {/* Page content */}

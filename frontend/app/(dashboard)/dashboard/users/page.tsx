@@ -6,7 +6,7 @@ import { getUser } from '@/lib/auth';
 import {
   Plus, Search, UserCheck, UserX, Trash2,
   CheckCircle, XCircle, Loader2, AlertCircle,
-  Shield, Building2, Phone, Mail, Clock, Pencil, Crown, Copy
+  Shield, Building2, Phone, Mail, Clock, Pencil, Crown, Copy, LockKeyhole, LockOpen
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -24,6 +24,8 @@ interface User {
   last_login: string;
   created_at: string;
   photo?: string;
+  locked_until?: string | null;
+  failed_attempts?: number;
 }
 
 interface Role {
@@ -248,6 +250,16 @@ export default function UsersPage() {
     }
   };
 
+  const handleUnlock = async (id: number) => {
+    try {
+      await api.patch(`/auth/unlock/${id}`);
+      toast.success('User account unlocked!');
+      fetchAll();
+    } catch {
+      toast.error('Failed to unlock user');
+    }
+  };
+
   const handleRejectDelete = async (id: number) => {
     try {
       await api.patch(`/users/${id}/reject-delete`);
@@ -425,6 +437,11 @@ export default function UsersPage() {
                               <p className="text-sm font-semibold text-gray-900">{user.name}</p>
                               {isSuperAdmin && <Crown className="h-3.5 w-3.5 text-amber-500" />}
                             </div>
+                            {user.locked_until && new Date(user.locked_until) > new Date() && (
+                              <span className="flex items-center gap-1 text-xs text-red-500 font-medium">
+                                <LockKeyhole className="h-3 w-3" />Locked
+                              </span>
+                            )}
                             {user.delete_requested && (
                               <span className="text-xs text-red-500 font-medium">Delete Pending</span>
                             )}
@@ -501,6 +518,15 @@ export default function UsersPage() {
                                   title="Activate user"
                                 >
                                   <UserCheck className="h-4 w-4" />
+                                </button>
+                              )}
+                              {user.locked_until && new Date(user.locked_until) > new Date() && (
+                                <button
+                                  onClick={() => handleUnlock(user.id)}
+                                  className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors"
+                                  title="Unlock account"
+                                >
+                                  <LockOpen className="h-4 w-4" />
                                 </button>
                               )}
                               {!user.delete_requested && (

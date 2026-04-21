@@ -2,27 +2,75 @@
 
 import { useEffect, useState } from 'react';
 import { getUser } from '@/lib/auth';
+import api from '@/lib/api';
 import {
   School,
   Users,
   Shield,
-  Activity,
+  UserCheck,
   TrendingUp,
   Clock,
 } from 'lucide-react';
 
+interface Counts {
+  schools: number | null;
+  totalUsers: number | null;
+  activeUsers: number | null;
+  roles: number | null;
+}
+
 export default function DashboardPage() {
   const [user, setUser] = useState<any>(null);
+  const [counts, setCounts] = useState<Counts>({ schools: null, totalUsers: null, activeUsers: null, roles: null });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setUser(getUser());
+    const u = getUser();
+    setUser(u);
+    fetchCounts(u);
   }, []);
 
+  const fetchCounts = async (u: any) => {
+    try {
+      const isSuperAdmin = u?.role === 'Super Admin';
+
+      const [usersRes, rolesRes] = await Promise.all([
+        api.get('/users'),
+        api.get('/roles'),
+      ]);
+
+      const allUsers: any[] = usersRes.data.users ?? [];
+      const activeUsers = allUsers.filter((usr: any) => usr.status === 'active').length;
+
+      if (isSuperAdmin) {
+        const schoolsRes = await api.get('/schools');
+        setCounts({
+          schools:     schoolsRes.data.schools?.length ?? 0,
+          totalUsers:  allUsers.length,
+          activeUsers,
+          roles:       rolesRes.data.roles?.length ?? 0,
+        });
+      } else {
+        // Branch Admin — their school is 1, users are scoped by backend
+        setCounts({
+          schools:     1,
+          totalUsers:  allUsers.length,
+          activeUsers,
+          roles:       rolesRes.data.roles?.length ?? 0,
+        });
+      }
+    } catch {
+      // leave nulls — skeleton stays visible
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const stats = [
-    { label: 'Total Schools', value: '5', icon: School, color: '#4f46e5', bg: '#eef2ff' },
-    { label: 'Total Users', value: '124', icon: Users, color: '#0891b2', bg: '#ecfeff' },
-    { label: 'Active Roles', value: '9', icon: Shield, color: '#059669', bg: '#ecfdf5' },
-    { label: 'Activities Today', value: '48', icon: Activity, color: '#dc2626', bg: '#fef2f2' },
+    { label: 'Total Schools', value: counts.schools,    icon: School,     color: '#4f46e5', bg: '#eef2ff' },
+    { label: 'Total Users',   value: counts.totalUsers, icon: Users,      color: '#0891b2', bg: '#ecfeff' },
+    { label: 'Active Users',  value: counts.activeUsers,icon: UserCheck,  color: '#059669', bg: '#ecfdf5' },
+    { label: 'Active Roles',  value: counts.roles,      icon: Shield,     color: '#7c3aed', bg: '#f5f3ff' },
   ];
 
   return (
@@ -64,7 +112,11 @@ export default function DashboardPage() {
               </div>
               <TrendingUp className="h-4 w-4 text-green-400" />
             </div>
-            <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
+            {loading ? (
+              <div className="h-8 w-16 bg-gray-100 rounded-lg animate-pulse my-1" />
+            ) : (
+              <p className="text-2xl font-bold text-gray-900">{stat.value ?? '—'}</p>
+            )}
             <p className="text-xs text-gray-500 mt-1">{stat.label}</p>
           </div>
         ))}

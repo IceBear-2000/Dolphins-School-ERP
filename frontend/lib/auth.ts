@@ -19,14 +19,25 @@ export const getUser = (): User | null => {
   return user ? JSON.parse(user) : null;
 };
 
-export const setAuth = (token: string, user: User): void => {
+export const setAuth = (token: string, user: User, mustChangePassword = false): void => {
   localStorage.setItem('token', token);
   localStorage.setItem('user', JSON.stringify(user));
+  localStorage.setItem('must_change_password', mustChangePassword ? 'true' : 'false');
+};
+
+export const getMustChangePassword = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem('must_change_password') === 'true';
+};
+
+export const clearMustChangePassword = (): void => {
+  localStorage.setItem('must_change_password', 'false');
 };
 
 export const clearAuth = (): void => {
   localStorage.removeItem('token');
   localStorage.removeItem('user');
+  localStorage.removeItem('must_change_password');
 };
 
 export const isLoggedIn = (): boolean => {

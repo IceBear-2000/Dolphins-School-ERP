@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import { setAuth } from '@/lib/auth';
 import toast, { Toaster } from 'react-hot-toast';
-import { Users, CalendarCheck, Wallet, BookOpenCheck, GraduationCap } from 'lucide-react';
+import { Users, CalendarCheck, Wallet, BookOpenCheck, GraduationCap, LockKeyhole } from 'lucide-react';
 
 const features = [
   { icon: Users, title: 'Student Management', desc: 'Profiles, enrollment & records' },
@@ -18,19 +18,25 @@ export default function LoginPage() {
   const router = useRouter();
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
+  const [lockError, setLockError] = useState('');
 
   const handleSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault();
+    setLockError('');
     setLoading(true);
     try {
       const response = await api.post('/auth/login', formData);
-      const { token, user } = response.data;
-      setAuth(token, user);
+      const { token, user, must_change_password } = response.data;
+      setAuth(token, user, must_change_password);
       toast.success('Login successful!');
-      const forceChange = localStorage.getItem(`force_password_change_${user.id}`);
-      router.push(forceChange ? '/dashboard/change-password' : '/dashboard');
+      router.push(must_change_password ? '/dashboard/change-password' : '/dashboard');
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Login failed');
+      const msg: string = error.response?.data?.message || 'Login failed';
+      if (msg.toLowerCase().includes('locked')) {
+        setLockError(msg);
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -285,6 +291,16 @@ export default function LoginPage() {
                     required
                   />
                 </div>
+
+                {lockError && (
+                  <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-200">
+                    <LockKeyhole className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-red-700">
+                      Account locked for 30 minutes due to too many failed attempts.{' '}
+                      <span className="font-semibold">Contact your administrator to unlock.</span>
+                    </p>
+                  </div>
+                )}
 
                 <button
                   type="submit"
