@@ -276,8 +276,8 @@ export default function SchoolsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Schools</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Manage all your schools</p>
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Schools</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Manage all your schools</p>
         </div>
         <button
           onClick={openCreate}
@@ -312,7 +312,7 @@ export default function SchoolsPage() {
       {!loading && filtered.length === 0 && (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <AlertCircle className="h-10 w-10 text-gray-300 mb-3" />
-          <p className="text-gray-500 text-sm">No schools found</p>
+          <p className="text-gray-500 dark:text-gray-400 text-sm">No schools found</p>
           <button onClick={openCreate} className="mt-4 text-sm text-indigo-600 hover:text-indigo-800">
             Add your first school
           </button>
@@ -371,25 +371,25 @@ export default function SchoolsPage() {
 
               <div className="space-y-2">
                 {school.city && (
-                  <div className="flex items-center gap-2 text-xs text-gray-500">
+                  <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                     <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
                     {school.city}{school.state ? `, ${school.state}` : ''}
                   </div>
                 )}
                 {school.contact_number && (
-                  <div className="flex items-center gap-2 text-xs text-gray-500">
+                  <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                     <Phone className="h-3.5 w-3.5 flex-shrink-0" />
                     {school.contact_number}
                   </div>
                 )}
                 {school.email && (
-                  <div className="flex items-center gap-2 text-xs text-gray-500">
+                  <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                     <Mail className="h-3.5 w-3.5 flex-shrink-0" />
                     {school.email}
                   </div>
                 )}
                 {school.principal_name && (
-                  <div className="flex items-center gap-2 text-xs text-gray-500">
+                  <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                     <User className="h-3.5 w-3.5 flex-shrink-0" />
                     {school.principal_name}
                   </div>
@@ -498,7 +498,7 @@ export default function SchoolsPage() {
 
               {/* Address */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Address</label>
                 <input
                   type="text"
                   value={form.address}
@@ -534,7 +534,7 @@ export default function SchoolsPage() {
 
               {/* Principal */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Principal Name</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Principal Name</label>
                 <input
                   type="text"
                   value={form.principal_name}
@@ -588,9 +588,9 @@ export default function SchoolsPage() {
 
               {/* Subscription Amount */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Subscription Amount (per year)</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Subscription Amount (per year)</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-medium">₹</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 dark:text-gray-400 font-medium">₹</span>
                   <input
                     type="number"
                     min="0"

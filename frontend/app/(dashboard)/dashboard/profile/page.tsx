@@ -143,8 +143,8 @@ export default function ProfilePage() {
 
       {/* Header */}
       <div>
-        <h1 className="text-xl font-bold text-gray-900">My Profile</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Manage your account settings</p>
+        <h1 className="text-xl font-bold text-gray-900 dark:text-white">My Profile</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Manage your account settings</p>
       </div>
 
       {/* Profile card */}
@@ -162,7 +162,7 @@ export default function ProfilePage() {
               }
             </div>
             <label
-              className="absolute bottom-0 right-0 h-7 w-7 rounded-full bg-white border-2 border-indigo-500 flex items-center justify-center cursor-pointer hover:bg-indigo-50 transition-colors"
+              className="absolute bottom-0 right-0 h-7 w-7 rounded-full bg-white dark:bg-gray-900 border-2 border-indigo-500 flex items-center justify-center cursor-pointer hover:bg-indigo-50 transition-colors"
             >
               <Camera className="h-3.5 w-3.5 text-indigo-500" />
               <input
@@ -184,7 +184,7 @@ export default function ProfilePage() {
                 {user?.role_name}
               </span>
               {user?.school_name && (
-                <span className="text-xs text-gray-500 flex items-center gap-1">
+                <span className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
                   <School className="h-3 w-3" />
                   {user?.school_name}
                 </span>
@@ -236,7 +236,7 @@ export default function ProfilePage() {
                     type="email"
                     value={profileForm.email}
                     onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                    className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </div>
@@ -249,7 +249,7 @@ export default function ProfilePage() {
                     type="text"
                     value={profileForm.mobile}
                     onChange={(e) => setProfileForm({ ...profileForm, mobile: e.target.value })}
-                    className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </div>

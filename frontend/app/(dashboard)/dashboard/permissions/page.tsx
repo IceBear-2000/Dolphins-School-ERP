@@ -136,8 +136,8 @@ export default function PermissionsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Permissions</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Manage user permissions</p>
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Permissions</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Manage user permissions</p>
         </div>
         <div className="flex gap-2">
           {currentUser?.role === 'Super Admin' && (
@@ -200,7 +200,7 @@ export default function PermissionsPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{user.name}</p>
-                  <p className="text-xs text-gray-500 truncate">{user.role_name}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.role_name}</p>
                 </div>
                 {selectedUser?.id === user.id && (
                   <div className="ml-auto w-2 h-2 rounded-full bg-indigo-500 flex-shrink-0" />
@@ -213,9 +213,9 @@ export default function PermissionsPage() {
         {/* Right — User permissions */}
         <div className="lg:col-span-2 space-y-4">
           {!selectedUser ? (
-            <div className="bg-white rounded-2xl border border-gray-100 flex flex-col items-center justify-center py-20 text-center">
+            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-700 flex flex-col items-center justify-center py-20 text-center">
               <AlertCircle className="h-10 w-10 text-gray-300 mb-3" />
-              <p className="text-gray-500 text-sm">Select a user to view permissions</p>
+              <p className="text-gray-500 dark:text-gray-400 text-sm">Select a user to view permissions</p>
             </div>
           ) : (
             <>
@@ -229,8 +229,8 @@ export default function PermissionsPage() {
                     {selectedUser.name?.charAt(0).toUpperCase()}
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900">{selectedUser.name}</h3>
-                    <p className="text-sm text-gray-500">{selectedUser.role_name} — {selectedUser.school_name || 'All Schools'}</p>
+                    <h3 className="font-semibold text-gray-900 dark:text-white">{selectedUser.name}</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{selectedUser.role_name} — {selectedUser.school_name || 'All Schools'}</p>
                   </div>
                 </div>
               </div>
@@ -241,7 +241,7 @@ export default function PermissionsPage() {
                   <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5">
                     <div className="flex items-center gap-2 mb-4">
                       <Shield className="h-4 w-4 text-indigo-500" />
-                      <h3 className="text-sm font-semibold text-gray-900">
+                      <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                         Role Permissions ({userPermissions.role_permissions?.length || 0})
                       </h3>
                     </div>
@@ -267,7 +267,7 @@ export default function PermissionsPage() {
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-2">
                         <Key className="h-4 w-4 text-green-500" />
-                        <h3 className="text-sm font-semibold text-gray-900">
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                           Custom Permissions ({userPermissions.custom_permissions?.length || 0})
                         </h3>
                       </div>
@@ -300,7 +300,7 @@ export default function PermissionsPage() {
                               </span>
                               <div className="flex items-center gap-3 mt-1.5">
                                 {perm.reason && (
-                                  <p className="text-xs text-gray-500">
+                                  <p className="text-xs text-gray-500 dark:text-gray-400">
                                     Reason: {perm.reason}
                                   </p>
                                 )}
@@ -343,8 +343,8 @@ export default function PermissionsPage() {
           <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-md shadow-xl">
             <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-gray-900">Grant Permission</h2>
-                <p className="text-sm text-gray-500 mt-0.5">Assign custom permission to a user</p>
+                <h2 className="text-lg font-bold text-gray-900 dark:text-white">Grant Permission</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Assign custom permission to a user</p>
               </div>
               <button onClick={() => setShowGrantModal(false)}>
                 <X className="h-5 w-5 text-gray-400" />
@@ -353,7 +353,7 @@ export default function PermissionsPage() {
 
             <form onSubmit={handleGrant} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">User *</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">User *</label>
                 <select
                   value={form.user_id}
                   onChange={(e) => setForm({ ...form, user_id: e.target.value })}
@@ -368,7 +368,7 @@ export default function PermissionsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Permission *</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Permission *</label>
                 <select
                   value={form.permission_id}
                   onChange={(e) => setForm({ ...form, permission_id: e.target.value })}
@@ -389,7 +389,7 @@ export default function PermissionsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Valid Till (optional)
                 </label>
                 <input
@@ -403,7 +403,7 @@ export default function PermissionsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Reason (optional)
                 </label>
                 <input
@@ -419,7 +419,7 @@ export default function PermissionsPage() {
                 <button
                   type="button"
                   onClick={() => setShowGrantModal(false)}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-700 border border-gray-200 hover:bg-gray-50"
+                  className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50"
                 >
                   Cancel
                 </button>

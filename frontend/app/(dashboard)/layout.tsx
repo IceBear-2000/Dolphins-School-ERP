@@ -29,6 +29,22 @@ import {
 } from 'lucide-react';
 import SearchModal from './components/SearchModal';
 
+/* ─── localStorage read-tracking ─── */
+const LS_READS = 'read_notifications';
+
+function getReadIds(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(LS_READS) ?? '[]')); }
+  catch { return new Set(); }
+}
+function addReadId(id: string) {
+  const ids = getReadIds(); ids.add(id);
+  localStorage.setItem(LS_READS, JSON.stringify([...ids]));
+}
+function addAllReadIds(ids: string[]) {
+  const existing = getReadIds(); ids.forEach(id => existing.add(id));
+  localStorage.setItem(LS_READS, JSON.stringify([...existing]));
+}
+
 /* ─── types ─── */
 interface Notification {
   id: string;
@@ -88,12 +104,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setUser(u);
   }, [pathname]);
 
-  /* fetch notifications once user is known, then every 60 s */
+  /* fetch on mount + re-fetch on every navigation (picks up server-side changes) */
   useEffect(() => {
     if (!user) return;
     fetchNotifications(user);
+  }, [user, pathname]);
+
+  /* 60 s polling */
+  useEffect(() => {
+    if (!user) return;
     const id = setInterval(() => fetchNotifications(user), 60_000);
     return () => clearInterval(id);
+  }, [user]);
+
+  /* listen for manual refresh dispatched by users page after approve/reject/unlock */
+  useEffect(() => {
+    if (!user) return;
+    const handler = () => fetchNotifications(user);
+    window.addEventListener('refresh-notifications', handler);
+    return () => window.removeEventListener('refresh-notifications', handler);
   }, [user]);
 
   /* Ctrl+K to open search */
@@ -162,7 +191,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       // silent — don't break layout
     }
 
-    setNotifications(items);
+    const readIds = getReadIds();
+    setNotifications(items.filter(item => !readIds.has(item.id)));
   };
 
   const toggleAdmin = () => {
@@ -276,7 +306,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Profile + Logout */}
         <div className="px-4 py-4 border-t border-gray-100 dark:border-gray-800 space-y-1">
-          <NavLink href="/dashboard/profile" icon={UserCircle} label="Profile" indent="px-3" />
+          <div className="flex items-center gap-1">
+            <div className="flex-1">
+              <NavLink href="/dashboard/profile" icon={UserCircle} label="Profile" indent="px-3" />
+            </div>
+            <button
+              onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+              className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex-shrink-0"
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark'
+                ? <Sun className="h-4 w-4 text-amber-400" />
+                : <Moon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+              }
+            </button>
+          </div>
           <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 w-full transition-all duration-150">
             <LogOut className="h-4 w-4" />
             Sign out
@@ -325,18 +369,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Search className="h-5 w-5 text-gray-500 dark:text-gray-400" />
           </button>
 
-          {/* Theme toggle */}
-          <button
-            onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
-            className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          >
-            {theme === 'dark'
-              ? <Sun className="h-5 w-5 text-amber-400" />
-              : <Moon className="h-5 w-5 text-gray-500" />
-            }
-          </button>
-
           {/* Bell */}
           {canManage && (
             <div ref={bellRef} className="relative">
@@ -362,7 +394,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </p>
                     {unread > 0 && (
                       <button
-                        onClick={() => { setNotifications([]); setBellOpen(false); }}
+                        onClick={() => { addAllReadIds(notifications.map(n => n.id)); setNotifications([]); setBellOpen(false); }}
                         className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
                       >
                         Mark all read
@@ -382,7 +414,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         <Link
                           key={n.id}
                           href={n.href}
-                          onClick={() => setBellOpen(false)}
+                          onClick={() => {
+                            addReadId(n.id);
+                            setNotifications(prev => prev.filter(x => x.id !== n.id));
+                            setBellOpen(false);
+                          }}
                           className="flex items-start gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                         >
                           <div className={`mt-0.5 h-8 w-8 rounded-xl flex items-center justify-center flex-shrink-0 ${n.type === 'delete_request' ? 'bg-red-100 dark:bg-red-900/30' : 'bg-amber-100 dark:bg-amber-900/30'}`}>

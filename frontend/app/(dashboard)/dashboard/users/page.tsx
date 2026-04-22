@@ -311,8 +311,8 @@ export default function UsersPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Users</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Manage all ERP users</p>
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Users</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Manage all ERP users</p>
         </div>
         <div className="flex gap-2">
           {currentUser?.role === 'Super Admin' && (
@@ -391,7 +391,7 @@ export default function UsersPage() {
       {!loading && filtered.length === 0 && (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <AlertCircle className="h-10 w-10 text-gray-300 mb-3" />
-          <p className="text-gray-500 text-sm">No users found</p>
+          <p className="text-gray-500 dark:text-gray-400 text-sm">No users found</p>
         </div>
       )}
 
@@ -451,12 +451,12 @@ export default function UsersPage() {
                       <td className="px-5 py-4">
                         <div className="space-y-1">
                           {user.email && (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                               <Mail className="h-3 w-3" />
                               {user.email}
                             </div>
                           )}
-                          <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                          <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                             <Phone className="h-3 w-3" />
                             {user.mobile}
                           </div>
@@ -465,13 +465,13 @@ export default function UsersPage() {
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-1.5">
                           <Shield className="h-3.5 w-3.5 text-indigo-400" />
-                          <span className="text-sm text-gray-700">{user.role_name}</span>
+                          <span className="text-sm text-gray-700 dark:text-gray-300">{user.role_name}</span>
                         </div>
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-1.5">
                           <Building2 className="h-3.5 w-3.5 text-gray-400" />
-                          <span className="text-sm text-gray-600">{user.school_name || 'All Schools'}</span>
+                          <span className="text-sm text-gray-600 dark:text-gray-400">{user.school_name || 'All Schools'}</span>
                         </div>
                       </td>
                       <td className="px-5 py-4">
@@ -556,8 +556,8 @@ export default function UsersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
           <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b border-gray-100 dark:border-gray-800">
-              <h2 className="text-lg font-bold text-gray-900">Add New User</h2>
-              <p className="text-sm text-gray-500 mt-0.5">User will receive login credentials</p>
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Add New User</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">User will receive login credentials</p>
             </div>
 
             <form onSubmit={handleCreateUser} className="p-6 space-y-4">
@@ -678,8 +678,8 @@ export default function UsersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
           <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b border-gray-100 dark:border-gray-800">
-              <h2 className="text-lg font-bold text-gray-900">Edit User</h2>
-              <p className="text-sm text-gray-500 mt-0.5">Update details for {editingUser.name}</p>
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Edit User</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Update details for {editingUser.name}</p>
             </div>
 
             <form onSubmit={handleUpdateUser} className="p-6 space-y-4">
@@ -803,20 +803,20 @@ export default function UsersPage() {
                 </div>
                 <h2 className="text-lg font-bold text-gray-900 dark:text-white">User Created!</h2>
               </div>
-              <p className="text-sm text-gray-500">Share these credentials with the user:</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Share these credentials with the user:</p>
             </div>
             <div className="p-6 space-y-3">
               <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 space-y-2.5 text-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-gray-500 shrink-0">Login Email/Mobile:</span>
-                  <span className="font-semibold text-gray-900 text-right break-all">{credentials.loginId}</span>
+                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Login Email/Mobile:</span>
+                  <span className="font-semibold text-gray-900 dark:text-white text-right break-all">{credentials.loginId}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-gray-500 shrink-0">Temporary Password:</span>
+                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Temporary Password:</span>
                   <span className="font-mono font-bold text-indigo-600">{credentials.tempPassword}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-gray-500 shrink-0">Login URL:</span>
+                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Login URL:</span>
                   <span className="text-indigo-500 text-xs">http://localhost:3000/login</span>
                 </div>
               </div>
@@ -851,7 +851,7 @@ export default function UsersPage() {
             <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-bold text-gray-900 dark:text-white">Delete Requests</h2>
-                <p className="text-sm text-gray-500 mt-0.5">{deleteRequests.length} pending request(s)</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{deleteRequests.length} pending request(s)</p>
               </div>
               <button
                 onClick={() => setShowDeleteRequests(false)}
@@ -868,8 +868,8 @@ export default function UsersPage() {
               {deleteRequests.map((req: any) => (
                 <div key={req.id} className="flex items-center justify-between p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
                   <div>
-                    <p className="font-semibold text-sm text-gray-900">{req.name}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">{req.role_name} — {req.school_name || 'All Schools'}</p>
+                    <p className="font-semibold text-sm text-gray-900 dark:text-white">{req.name}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{req.role_name} — {req.school_name || 'All Schools'}</p>
                     <p className="text-xs text-gray-400 mt-0.5">
                       Requested by: {req.requested_by_name} on {new Date(req.delete_requested_at).toLocaleDateString('en-IN')}
                     </p>

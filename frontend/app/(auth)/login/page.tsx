@@ -268,17 +268,6 @@ export default function LoginPage() {
 
           {/* RIGHT — Login Form */}
           <div className="bg-white dark:bg-gray-900 flex items-center justify-center p-8 sm:p-12 relative">
-            {/* Theme toggle */}
-            <button
-              onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
-              className="absolute top-4 right-4 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            >
-              {theme === 'dark'
-                ? <Sun className="h-4 w-4 text-amber-400" />
-                : <Moon className="h-4 w-4 text-gray-400" />
-              }
-            </button>
 
             <div className="w-full max-w-sm">
               <div className="mb-8">
@@ -345,6 +334,18 @@ export default function LoginPage() {
           </div>
 
         </div>
+
+        {/* Theme toggle — fixed bottom-left */}
+        <button
+          onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+          className="fixed bottom-4 left-4 p-2 rounded-xl hover:bg-white/10 transition-colors"
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {theme === 'dark'
+            ? <Sun className="h-4 w-4 text-amber-400" />
+            : <Moon className="h-4 w-4 text-gray-400" />
+          }
+        </button>
       </main>
     </>
   );

@@ -169,14 +169,14 @@ export default function SchoolSettingsPage() {
       <div className="space-y-6">
         <Toaster position="top-right" />
         <div>
-          <h1 className="text-xl font-bold text-gray-900">School Settings</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Select a school to configure its settings</p>
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">School Settings</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Select a school to configure its settings</p>
         </div>
 
         {schools.length === 0 ? (
           <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 flex flex-col items-center justify-center py-20">
             <Building2 className="h-10 w-10 text-gray-300 mb-3" />
-            <p className="text-gray-500 text-sm">No schools found</p>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">No schools found</p>
           </div>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -242,17 +242,17 @@ export default function SchoolSettingsPage() {
           {currentUser?.role === 'Super Admin' && (
             <button
               onClick={handleBack}
-              className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 transition-colors"
+              className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-800 transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />
               Back
             </button>
           )}
           <div>
-            <h1 className="text-xl font-bold text-gray-900">
+            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
               {selectedSchool?.name || 'School Settings'}
             </h1>
-            <p className="text-sm text-gray-500 mt-0.5">Configure school details</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Configure school details</p>
           </div>
         </div>
         <button
@@ -368,11 +368,11 @@ export default function SchoolSettingsPage() {
             <div className="space-y-6">
               <div className="grid sm:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                     White Logo <span className="text-xs text-gray-400">(for dark backgrounds)</span>
                   </label>
                   <div
-                    className="border-2 border-dashed border-gray-200 rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer hover:border-indigo-300 transition-colors"
+                    className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer hover:border-indigo-300 transition-colors"
                     style={{ background: '#1e1b4b', minHeight: '160px' }}
                     onClick={() => document.getElementById('white-logo')?.click()}
                   >
@@ -385,11 +385,11 @@ export default function SchoolSettingsPage() {
                   {form.logo_white_url && <button onClick={() => setForm({ ...form, logo_white_url: '' })} className="mt-2 text-xs text-red-400 hover:text-red-600">Remove logo</button>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                     Black Logo <span className="text-xs text-gray-400">(for light backgrounds)</span>
                   </label>
                   <div
-                    className="border-2 border-dashed border-gray-200 rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer hover:border-indigo-300 transition-colors"
+                    className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer hover:border-indigo-300 transition-colors"
                     style={{ background: '#f9fafb', minHeight: '160px' }}
                     onClick={() => document.getElementById('black-logo')?.click()}
                   >
@@ -476,7 +476,7 @@ export default function SchoolSettingsPage() {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     Address Points <span className="text-xs text-gray-400">(used in documents)</span>
                   </label>
                   <button onClick={addAddressPoint} className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800">
@@ -494,7 +494,7 @@ export default function SchoolSettingsPage() {
                     </div>
                   ))}
                   {form.address_points.length === 0 && (
-                    <div className="border-2 border-dashed border-gray-200 rounded-xl p-6 text-center cursor-pointer hover:border-indigo-300" onClick={addAddressPoint}>
+                    <div className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl p-6 text-center cursor-pointer hover:border-indigo-300" onClick={addAddressPoint}>
                       <Plus className="h-6 w-6 text-gray-300 mx-auto mb-2" />
                       <p className="text-sm text-gray-400">Click to add address points</p>
                       <p className="text-xs text-gray-300 mt-1">These will appear on receipts and certificates</p>
