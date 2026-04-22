@@ -23,7 +23,11 @@ import {
   Bell,
   Trash2,
   LockKeyhole,
+  Search,
+  Sun,
+  Moon,
 } from 'lucide-react';
+import SearchModal from './components/SearchModal';
 
 /* ─── types ─── */
 interface Notification {
@@ -53,6 +57,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return saved === null ? true : saved === 'true';
   });
 
+  /* search */
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  /* theme */
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+
+  useEffect(() => {
+    const saved = localStorage.getItem('theme') as 'light' | 'dark' | null;
+    if (saved) setTheme(saved);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+
   /* notifications */
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [bellOpen, setBellOpen]   = useState(false);
@@ -75,6 +95,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const id = setInterval(() => fetchNotifications(user), 60_000);
     return () => clearInterval(id);
   }, [user]);
+
+  /* Ctrl+K to open search */
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
 
   /* close bell dropdown on outside click */
   useEffect(() => {
@@ -163,11 +195,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         href={href}
         onClick={() => setSidebarOpen(false)}
         className={`flex items-center gap-2.5 py-2 pr-3 rounded-xl text-sm font-medium transition-all duration-150 group ${indent} ${
-          isActive ? 'text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+          isActive ? 'text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white'
         }`}
         style={isActive ? { background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' } : {}}
       >
-        <Icon className={`h-4 w-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-gray-400 group-hover:text-gray-600'}`} />
+        <Icon className={`h-4 w-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-gray-400 dark:text-gray-500 group-hover:text-gray-600 dark:group-hover:text-gray-300'}`} />
         {label}
       </Link>
     );
@@ -176,41 +208,41 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const unread = notifications.length;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex">
 
       {/* ── Sidebar ── */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-100 shadow-sm flex flex-col transform transition-transform duration-200 lg:translate-x-0 lg:static lg:inset-auto ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-gray-900 border-r border-gray-100 dark:border-gray-800 shadow-sm flex flex-col transform transition-transform duration-200 lg:translate-x-0 lg:static lg:inset-auto ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
 
         {/* Logo */}
-        <div className="h-16 flex items-center gap-3 px-6 border-b border-gray-100">
+        <div className="h-16 flex items-center gap-3 px-6 border-b border-gray-100 dark:border-gray-800">
           <div className="h-8 w-8 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}>
             <GraduationCap className="h-4 w-4 text-white" />
           </div>
-          <span className="font-bold text-gray-900">School ERP</span>
+          <span className="font-bold text-gray-900 dark:text-white">School ERP</span>
           <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
-            <X className="h-5 w-5 text-gray-400" />
+            <X className="h-5 w-5 text-gray-400 dark:text-gray-500" />
           </button>
         </div>
 
         {/* User info */}
-        <div className="px-4 py-4 border-b border-gray-100">
-          <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50">
+        <div className="px-4 py-4 border-b border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
             <div className="h-9 w-9 rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0" style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}>
               {user.name?.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-gray-900 truncate">{user.name}</p>
-              <p className="text-xs text-gray-500 truncate">{user.role}</p>
+              <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{user.name}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.role}</p>
             </div>
           </div>
         </div>
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-4 overflow-y-auto">
-          <button onClick={toggleAdmin} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all duration-150">
-            <Settings2 className="h-4 w-4 text-gray-500 flex-shrink-0" />
+          <button onClick={toggleAdmin} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-150">
+            <Settings2 className="h-4 w-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
             Admin Settings
-            <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 transition-transform duration-200 ${adminOpen ? '' : '-rotate-90'}`} />
+            <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 dark:text-gray-500 transition-transform duration-200 ${adminOpen ? '' : '-rotate-90'}`} />
           </button>
 
           <div className={`overflow-hidden transition-all duration-200 ${adminOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
@@ -224,11 +256,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <>
                   <button
                     onClick={toggleUsers}
-                    className={`w-full flex items-center gap-2.5 pl-6 pr-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${isUsersChildActive ? 'bg-indigo-50 text-indigo-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                    className={`w-full flex items-center gap-2.5 pl-6 pr-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${isUsersChildActive ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white'}`}
                   >
-                    <Users className={`h-4 w-4 flex-shrink-0 ${isUsersChildActive ? 'text-indigo-500' : 'text-gray-400'}`} />
+                    <Users className={`h-4 w-4 flex-shrink-0 ${isUsersChildActive ? 'text-indigo-500' : 'text-gray-400 dark:text-gray-500'}`} />
                     Users
-                    <ChevronDown className={`h-3.5 w-3.5 ml-auto transition-transform duration-200 ${isUsersChildActive ? 'text-indigo-400' : 'text-gray-400'} ${usersOpen ? '' : '-rotate-90'}`} />
+                    <ChevronDown className={`h-3.5 w-3.5 ml-auto transition-transform duration-200 ${isUsersChildActive ? 'text-indigo-400' : 'text-gray-400 dark:text-gray-500'} ${usersOpen ? '' : '-rotate-90'}`} />
                   </button>
                   <div className={`overflow-hidden transition-all duration-200 ${usersOpen ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0'}`}>
                     <div className="mt-0.5 space-y-0.5">
@@ -243,14 +275,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </nav>
 
         {/* Profile + Logout */}
-        <div className="px-4 py-4 border-t border-gray-100 space-y-1">
+        <div className="px-4 py-4 border-t border-gray-100 dark:border-gray-800 space-y-1">
           <NavLink href="/dashboard/profile" icon={UserCircle} label="Profile" indent="px-3" />
-          <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 w-full transition-all duration-150">
+          <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 w-full transition-all duration-150">
             <LogOut className="h-4 w-4" />
             Sign out
           </button>
         </div>
       </aside>
+
+      {/* Search modal */}
+      {searchOpen && (
+        <SearchModal
+          onClose={() => setSearchOpen(false)}
+          isSuperAdmin={isSuperAdmin}
+          canManage={canManage}
+        />
+      )}
 
       {/* Mobile overlay */}
       {sidebarOpen && <div className="fixed inset-0 z-40 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} />}
@@ -259,19 +300,49 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="flex-1 flex flex-col min-w-0">
 
         {/* Top bar */}
-        <header className="h-16 bg-white border-b border-gray-100 flex items-center gap-4 px-6 sticky top-0 z-30">
+        <header className="h-16 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 flex items-center gap-4 px-6 sticky top-0 z-30">
           <button className="lg:hidden" onClick={() => setSidebarOpen(true)}>
-            <Menu className="h-5 w-5 text-gray-500" />
+            <Menu className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+          </button>
+
+          {/* Search trigger */}
+          <button
+            onClick={() => setSearchOpen(true)}
+            className="hidden sm:flex items-center gap-2.5 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-sm text-gray-400 dark:text-gray-500 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-150 min-w-[200px] lg:min-w-[260px]"
+          >
+            <Search className="h-4 w-4 flex-shrink-0" />
+            <span className="flex-1 text-left">Search...</span>
+            <span className="text-[11px] font-medium px-1.5 py-0.5 border border-gray-200 dark:border-gray-600 rounded bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500">Ctrl K</span>
           </button>
 
           <div className="flex-1" />
+
+          {/* Mobile search icon */}
+          <button
+            onClick={() => setSearchOpen(true)}
+            className="sm:hidden p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          >
+            <Search className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+          </button>
+
+          {/* Theme toggle */}
+          <button
+            onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+            className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark'
+              ? <Sun className="h-5 w-5 text-amber-400" />
+              : <Moon className="h-5 w-5 text-gray-500" />
+            }
+          </button>
 
           {/* Bell */}
           {canManage && (
             <div ref={bellRef} className="relative">
               <button
                 onClick={() => setBellOpen(o => !o)}
-                className="relative p-2 rounded-xl hover:bg-gray-100 transition-colors"
+                className="relative p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
               >
                 <Bell className={`h-5 w-5 ${unread > 0 ? 'text-indigo-600' : 'text-gray-400'}`} />
                 {unread > 0 && (
@@ -283,10 +354,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
               {/* Dropdown */}
               {bellOpen && (
-                <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
+                <div className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-gray-900 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-800 z-50 overflow-hidden">
                   {/* Header */}
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-                    <p className="text-sm font-semibold text-gray-900">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-800">
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white">
                       Notifications {unread > 0 && <span className="ml-1 text-xs text-gray-400">({unread})</span>}
                     </p>
                     {unread > 0 && (
@@ -300,10 +371,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   </div>
 
                   {/* List */}
-                  <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
+                  <div className="max-h-80 overflow-y-auto divide-y divide-gray-50 dark:divide-gray-800">
                     {notifications.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-10 text-center">
-                        <Bell className="h-8 w-8 text-gray-200 mb-2" />
+                        <Bell className="h-8 w-8 text-gray-200 dark:text-gray-700 mb-2" />
                         <p className="text-sm text-gray-400">No new notifications</p>
                       </div>
                     ) : (
@@ -312,17 +383,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                           key={n.id}
                           href={n.href}
                           onClick={() => setBellOpen(false)}
-                          className="flex items-start gap-3 px-4 py-3 hover:bg-gray-50 transition-colors"
+                          className="flex items-start gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                         >
-                          <div className={`mt-0.5 h-8 w-8 rounded-xl flex items-center justify-center flex-shrink-0 ${n.type === 'delete_request' ? 'bg-red-100' : 'bg-amber-100'}`}>
+                          <div className={`mt-0.5 h-8 w-8 rounded-xl flex items-center justify-center flex-shrink-0 ${n.type === 'delete_request' ? 'bg-red-100 dark:bg-red-900/30' : 'bg-amber-100 dark:bg-amber-900/30'}`}>
                             {n.type === 'delete_request'
                               ? <Trash2     className="h-4 w-4 text-red-500" />
                               : <LockKeyhole className="h-4 w-4 text-amber-600" />
                             }
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-medium text-gray-900">{n.title}</p>
-                            <p className="text-xs text-gray-500 truncate">{n.desc}</p>
+                            <p className="text-sm font-medium text-gray-900 dark:text-white">{n.title}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{n.desc}</p>
                             {n.time && (
                               <p className="text-[10px] text-gray-400 mt-0.5">
                                 {new Date(n.time).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
@@ -341,8 +412,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {/* Avatar */}
           <Link href="/dashboard/profile" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
             <div className="text-right hidden sm:block">
-              <p className="text-sm font-semibold text-gray-900">{user.name}</p>
-              <p className="text-xs text-gray-500">{user.school_name || 'All Schools'}</p>
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">{user.name}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{user.school_name || 'All Schools'}</p>
             </div>
             <div className="h-9 w-9 rounded-full flex items-center justify-center text-white text-sm font-bold" style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}>
               {user.name?.charAt(0).toUpperCase()}

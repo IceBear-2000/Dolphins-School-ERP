@@ -101,7 +101,7 @@ export default function DashboardPage() {
         {stats.map((stat) => (
           <div
             key={stat.label}
-            className="bg-white rounded-2xl p-5 border border-gray-100 hover:shadow-md transition-shadow duration-200"
+            className="bg-white dark:bg-gray-900 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 hover:shadow-md transition-shadow duration-200"
           >
             <div className="flex items-center justify-between mb-3">
               <div
@@ -113,26 +113,26 @@ export default function DashboardPage() {
               <TrendingUp className="h-4 w-4 text-green-400" />
             </div>
             {loading ? (
-              <div className="h-8 w-16 bg-gray-100 rounded-lg animate-pulse my-1" />
+              <div className="h-8 w-16 bg-gray-100 dark:bg-gray-700 rounded-lg animate-pulse my-1" />
             ) : (
-              <p className="text-2xl font-bold text-gray-900">{stat.value ?? '—'}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stat.value ?? '—'}</p>
             )}
-            <p className="text-xs text-gray-500 mt-1">{stat.label}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{stat.label}</p>
           </div>
         ))}
       </div>
 
       {/* Quick info */}
-      <div className="bg-white rounded-2xl p-6 border border-gray-100">
-        <h2 className="text-base font-semibold text-gray-900 mb-4">System Status</h2>
+      <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-100 dark:border-gray-800">
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">System Status</h2>
         <div className="space-y-3">
           {[
             { label: 'Database', status: 'Connected', ok: true },
             { label: 'API Server', status: 'Running', ok: true },
             { label: 'Authentication', status: 'Active', ok: true },
           ].map((item) => (
-            <div key={item.label} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
-              <span className="text-sm text-gray-600">{item.label}</span>
+            <div key={item.label} className="flex items-center justify-between py-2 border-b border-gray-50 dark:border-gray-800 last:border-0">
+              <span className="text-sm text-gray-600 dark:text-gray-300">{item.label}</span>
               <span
                 className="text-xs font-medium px-2.5 py-1 rounded-full"
                 style={{

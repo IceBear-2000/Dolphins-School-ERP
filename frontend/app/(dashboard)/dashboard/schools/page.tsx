@@ -86,7 +86,7 @@ function getAcademicYearOptions(): string[] {
   });
 }
 
-const inputClass = 'w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500';
+const inputClass = 'w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-gray-400 dark:placeholder-gray-500';
 const selectClass = `${inputClass} appearance-none`;
 
 const emptyForm = {
@@ -297,7 +297,7 @@ export default function SchoolsPage() {
           placeholder="Search schools..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+          className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-gray-800 placeholder-gray-400 dark:placeholder-gray-500"
         />
       </div>
 
@@ -325,7 +325,7 @@ export default function SchoolsPage() {
           {filtered.map((school) => (
             <div
               key={school.id}
-              className="bg-white rounded-2xl border border-gray-100 p-5 hover:shadow-md transition-shadow duration-200"
+              className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 hover:shadow-md transition-shadow duration-200"
             >
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
@@ -336,7 +336,7 @@ export default function SchoolsPage() {
                     <Building2 className="h-5 w-5" style={{ color: school.is_active ? '#4f46e5' : '#9ca3af' }} />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900 text-sm leading-tight">{school.name}</h3>
+                    <h3 className="font-semibold text-gray-900 dark:text-white text-sm leading-tight">{school.name}</h3>
                     <span
                       className="text-xs font-medium px-2 py-0.5 rounded-full mt-1 inline-block"
                       style={{
@@ -396,7 +396,7 @@ export default function SchoolsPage() {
                 )}
               </div>
 
-              <div className="mt-4 pt-3 border-t border-gray-50 flex items-center justify-between">
+              <div className="mt-4 pt-3 border-t border-gray-50 dark:border-gray-800 flex items-center justify-between">
                 <span className="text-xs text-gray-400">{school.affiliation_board || 'No board set'}</span>
                 <span className="text-xs text-gray-400">
                   {school.subscription_amount != null ? `₹${Number(school.subscription_amount).toLocaleString('en-IN')}` : school.academic_year || '—'}
@@ -409,17 +409,17 @@ export default function SchoolsPage() {
 
       {/* Add / Edit School Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
-          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl">
-            <div className="p-6 border-b border-gray-100">
-              <h2 className="text-lg font-bold text-gray-900">{editingId ? 'Edit School' : 'Add New School'}</h2>
-              <p className="text-sm text-gray-500 mt-0.5">Fill in the school details</p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }}>
+          <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl">
+            <div className="p-6 border-b border-gray-100 dark:border-gray-800">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">{editingId ? 'Edit School' : 'Add New School'}</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Fill in the school details</p>
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               {/* School Name */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">School Name *</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">School Name *</label>
                 <input
                   type="text"
                   value={form.name}
@@ -433,7 +433,7 @@ export default function SchoolsPage() {
               {/* State + City */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">State</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">State</label>
                   <select
                     value={form.state}
                     onChange={(e) => setForm({ ...form, state: e.target.value, city: '' })}
@@ -456,7 +456,7 @@ export default function SchoolsPage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">City</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">City</label>
                   {form.state && form.state !== 'Other' ? (
                     <>
                       <select
@@ -511,7 +511,7 @@ export default function SchoolsPage() {
               {/* Contact + Email */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Contact Number</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Contact Number</label>
                   <input
                     type="text"
                     value={form.contact_number}
@@ -521,7 +521,7 @@ export default function SchoolsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
                   <input
                     type="email"
                     value={form.email}
@@ -547,7 +547,7 @@ export default function SchoolsPage() {
               {/* Board + Academic Year */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Affiliation Board</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Affiliation Board</label>
                   <select
                     value={form.affiliation_board}
                     onChange={(e) => {
@@ -573,7 +573,7 @@ export default function SchoolsPage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Academic Year</label>
                   <select
                     value={form.academic_year}
                     onChange={(e) => setForm({ ...form, academic_year: e.target.value })}
@@ -608,7 +608,7 @@ export default function SchoolsPage() {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-700 border border-gray-200 hover:bg-gray-50 transition-colors"
+                  className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                 >
                   Cancel
                 </button>

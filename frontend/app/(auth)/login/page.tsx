@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import { setAuth } from '@/lib/auth';
 import toast, { Toaster } from 'react-hot-toast';
-import { Users, CalendarCheck, Wallet, BookOpenCheck, GraduationCap, LockKeyhole } from 'lucide-react';
+import { Users, CalendarCheck, Wallet, BookOpenCheck, GraduationCap, LockKeyhole, Sun, Moon } from 'lucide-react';
 
 const features = [
   { icon: Users, title: 'Student Management', desc: 'Profiles, enrollment & records' },
@@ -19,6 +19,17 @@ export default function LoginPage() {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [lockError, setLockError] = useState('');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+
+  useEffect(() => {
+    const saved = localStorage.getItem('theme') as 'light' | 'dark' | null;
+    if (saved) setTheme(saved);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    localStorage.setItem('theme', theme);
+  }, [theme]);
 
   const handleSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault();
@@ -256,46 +267,58 @@ export default function LoginPage() {
           </div>
 
           {/* RIGHT — Login Form */}
-          <div className="bg-white flex items-center justify-center p-8 sm:p-12">
+          <div className="bg-white dark:bg-gray-900 flex items-center justify-center p-8 sm:p-12 relative">
+            {/* Theme toggle */}
+            <button
+              onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+              className="absolute top-4 right-4 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark'
+                ? <Sun className="h-4 w-4 text-amber-400" />
+                : <Moon className="h-4 w-4 text-gray-400" />
+              }
+            </button>
+
             <div className="w-full max-w-sm">
               <div className="mb-8">
-                <h2 className="text-2xl font-bold text-gray-900">Welcome back</h2>
-                <p className="text-sm text-gray-500 mt-1">Sign in to your account</p>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Welcome back</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Sign in to your account</p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
                     Email address
                   </label>
                   <input
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400"
+                    className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400 dark:placeholder-gray-500"
                     placeholder="admin@schoolerp.com"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
                     Password
                   </label>
                   <input
                     type="password"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400"
+                    className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400 dark:placeholder-gray-500"
                     placeholder="••••••••"
                     required
                   />
                 </div>
 
                 {lockError && (
-                  <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-200">
+                  <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
                     <LockKeyhole className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
-                    <p className="text-sm text-red-700">
+                    <p className="text-sm text-red-700 dark:text-red-400">
                       Account locked for 30 minutes due to too many failed attempts.{' '}
                       <span className="font-semibold">Contact your administrator to unlock.</span>
                     </p>
@@ -313,10 +336,10 @@ export default function LoginPage() {
               </form>
 
               <div className="mt-6 text-center space-y-2">
-                <p className="text-sm text-indigo-600 cursor-pointer hover:text-indigo-800 transition-colors">
+                <p className="text-sm text-indigo-600 dark:text-indigo-400 cursor-pointer hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors">
                   Forgot your password?
                 </p>
-                <p className="text-xs text-gray-400 mt-4">School ERP System v1.0</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500 mt-4">School ERP System v1.0</p>
               </div>
             </div>
           </div>

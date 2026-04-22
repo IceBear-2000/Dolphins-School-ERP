@@ -116,7 +116,7 @@ export default function ActivityLogsPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-4">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4">
         <div className="flex flex-wrap gap-3">
           {/* Search */}
           <div className="relative flex-1 min-w-48">
@@ -126,7 +126,7 @@ export default function ActivityLogsPage() {
               placeholder="Search actions..."
               value={filters.search}
               onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-              className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
@@ -134,7 +134,7 @@ export default function ActivityLogsPage() {
           <select
             value={filters.module}
             onChange={(e) => setFilters({ ...filters, module: e.target.value })}
-            className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+            className="px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-gray-800"
           >
             <option value="">All Modules</option>
             {modules.map(m => (
@@ -147,7 +147,7 @@ export default function ActivityLogsPage() {
             <select
               value={filters.school_id}
               onChange={(e) => setFilters({ ...filters, school_id: e.target.value })}
-              className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+              className="px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-gray-800"
             >
               <option value="">All Schools</option>
               {schools.map(s => (
@@ -184,13 +184,13 @@ export default function ActivityLogsPage() {
 
       {/* Logs */}
       {!loading && logs.length > 0 && (
-        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-          <div className="divide-y divide-gray-50">
+        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
+          <div className="divide-y divide-gray-50 dark:divide-gray-800">
             {logs.map((log) => {
               const ac = actionColor(log.action);
               const isExpanded = expandedLog === log.id;
               return (
-                <div key={log.id} className="hover:bg-gray-50 transition-colors">
+                <div key={log.id} className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                   <div
                     className="flex items-center gap-4 px-5 py-4 cursor-pointer"
                     onClick={() => setExpandedLog(isExpanded ? null : log.id)}
@@ -281,7 +281,7 @@ export default function ActivityLogsPage() {
             <button
               onClick={() => fetchLogs(page - 1)}
               disabled={page === 1}
-              className="flex items-center gap-1 px-3 py-2 rounded-xl text-sm border border-gray-200 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-1 px-3 py-2 rounded-xl text-sm border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ChevronLeft className="h-4 w-4" />
               Prev
@@ -289,7 +289,7 @@ export default function ActivityLogsPage() {
             <button
               onClick={() => fetchLogs(page + 1)}
               disabled={page === totalPages}
-              className="flex items-center gap-1 px-3 py-2 rounded-xl text-sm border border-gray-200 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-1 px-3 py-2 rounded-xl text-sm border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Next
               <ChevronRight className="h-4 w-4" />

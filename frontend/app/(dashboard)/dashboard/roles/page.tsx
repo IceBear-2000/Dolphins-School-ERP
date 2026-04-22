@@ -208,7 +208,7 @@ export default function RolesPage() {
           placeholder="Search roles..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+          className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-gray-800"
         />
       </div>
 
@@ -225,7 +225,7 @@ export default function RolesPage() {
           {filtered.map((role) => (
             <div
               key={role.id}
-              className="bg-white rounded-2xl border border-gray-100 p-5 hover:shadow-md transition-shadow duration-200"
+              className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 hover:shadow-md transition-shadow duration-200"
             >
               <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center gap-3">
@@ -239,7 +239,7 @@ export default function RolesPage() {
                     }
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900 text-sm">{role.name}</h3>
+                    <h3 className="font-semibold text-gray-900 dark:text-white text-sm">{role.name}</h3>
                     <span
                       className="text-xs font-medium px-2 py-0.5 rounded-full mt-1 inline-block"
                       style={{
@@ -285,7 +285,7 @@ export default function RolesPage() {
               </div>
 
               {/* Schools */}
-              <div className="mt-3 pt-3 border-t border-gray-50">
+              <div className="mt-3 pt-3 border-t border-gray-50 dark:border-gray-800">
                 {role.is_fixed ? (
                   <p className="text-xs text-gray-400">Available in all schools</p>
                 ) : (
@@ -315,10 +315,10 @@ export default function RolesPage() {
       {/* Create/Edit Role Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-xl">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+          <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-md shadow-xl">
+            <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-gray-900">
+                <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                   {editMode ? 'Edit Role' : 'Add New Role'}
                 </h2>
                 <p className="text-sm text-gray-500 mt-0.5">
@@ -332,12 +332,12 @@ export default function RolesPage() {
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Role Name *</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role Name *</label>
                 <input
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   placeholder="e.g. Librarian"
                   required
                 />
@@ -352,7 +352,7 @@ export default function RolesPage() {
                   {schools.map(school => (
                     <label
                       key={school.id}
-                      className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:bg-gray-50 cursor-pointer"
+                      className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -397,10 +397,10 @@ export default function RolesPage() {
       {/* Permissions Modal */}
       {showPermModal && selectedRole && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
-          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto shadow-xl">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white">
+          <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto shadow-xl">
+            <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between sticky top-0 bg-white dark:bg-gray-900">
               <div>
-                <h2 className="text-lg font-bold text-gray-900">
+                <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                   Permissions — {selectedRole.name}
                 </h2>
                 <p className="text-sm text-gray-500 mt-0.5">
@@ -422,7 +422,7 @@ export default function RolesPage() {
                     {perms.map(perm => (
                       <label
                         key={perm.id}
-                        className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:bg-gray-50 cursor-pointer"
+                        className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
                       >
                         <input
                           type="checkbox"
@@ -443,7 +443,7 @@ export default function RolesPage() {
               ))}
             </div>
 
-            <div className="p-6 border-t border-gray-100 flex gap-3 sticky bottom-0 bg-white">
+            <div className="p-6 border-t border-gray-100 dark:border-gray-800 flex gap-3 sticky bottom-0 bg-white dark:bg-gray-900">
               <button
                 onClick={() => setShowPermModal(false)}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-700 border border-gray-200 hover:bg-gray-50"

@@ -163,9 +163,9 @@ export default function PermissionsPage() {
       <div className="grid lg:grid-cols-3 gap-6">
 
         {/* Left — Users list */}
-        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-          <div className="p-4 border-b border-gray-100">
-            <h2 className="text-sm font-semibold text-gray-900 mb-3">Select User</h2>
+        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
+          <div className="p-4 border-b border-gray-100 dark:border-gray-800">
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Select User</h2>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
@@ -173,7 +173,7 @@ export default function PermissionsPage() {
                 placeholder="Search users..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full pl-9 pr-3 py-2 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
           </div>
@@ -188,7 +188,7 @@ export default function PermissionsPage() {
               <button
                 key={user.id}
                 onClick={() => handleSelectUser(user)}
-                className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-left ${
+                className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-left ${
                   selectedUser?.id === user.id ? 'bg-indigo-50' : ''
                 }`}
               >
@@ -199,7 +199,7 @@ export default function PermissionsPage() {
                   {user.name?.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">{user.name}</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{user.name}</p>
                   <p className="text-xs text-gray-500 truncate">{user.role_name}</p>
                 </div>
                 {selectedUser?.id === user.id && (
@@ -220,7 +220,7 @@ export default function PermissionsPage() {
           ) : (
             <>
               {/* User info */}
-              <div className="bg-white rounded-2xl border border-gray-100 p-5">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5">
                 <div className="flex items-center gap-3">
                   <div
                     className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold"
@@ -238,7 +238,7 @@ export default function PermissionsPage() {
               {/* Role permissions */}
               {userPermissions && (
                 <>
-                  <div className="bg-white rounded-2xl border border-gray-100 p-5">
+                  <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5">
                     <div className="flex items-center gap-2 mb-4">
                       <Shield className="h-4 w-4 text-indigo-500" />
                       <h3 className="text-sm font-semibold text-gray-900">
@@ -263,7 +263,7 @@ export default function PermissionsPage() {
                   </div>
 
                   {/* Custom permissions */}
-                  <div className="bg-white rounded-2xl border border-gray-100 p-5">
+                  <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5">
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-2">
                         <Key className="h-4 w-4 text-green-500" />
@@ -289,7 +289,7 @@ export default function PermissionsPage() {
                         {userPermissions.custom_permissions?.map((perm: any) => (
                           <div
                             key={perm.id}
-                            className="flex items-center justify-between p-3 rounded-xl bg-gray-50"
+                            className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-800"
                           >
                             <div>
                               <span
@@ -340,8 +340,8 @@ export default function PermissionsPage() {
       {/* Grant Permission Modal */}
       {showGrantModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-xl">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+          <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-md shadow-xl">
+            <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-bold text-gray-900">Grant Permission</h2>
                 <p className="text-sm text-gray-500 mt-0.5">Assign custom permission to a user</p>
@@ -357,7 +357,7 @@ export default function PermissionsPage() {
                 <select
                   value={form.user_id}
                   onChange={(e) => setForm({ ...form, user_id: e.target.value })}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   required
                 >
                   <option value="">Select user</option>
@@ -372,7 +372,7 @@ export default function PermissionsPage() {
                 <select
                   value={form.permission_id}
                   onChange={(e) => setForm({ ...form, permission_id: e.target.value })}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   required
                 >
                   <option value="">Select permission</option>
@@ -396,7 +396,7 @@ export default function PermissionsPage() {
                   type="date"
                   value={form.valid_till}
                   onChange={(e) => setForm({ ...form, valid_till: e.target.value })}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   min={new Date().toISOString().split('T')[0]}
                 />
                 <p className="text-xs text-gray-400 mt-1">Leave empty for permanent permission</p>
@@ -410,7 +410,7 @@ export default function PermissionsPage() {
                   type="text"
                   value={form.reason}
                   onChange={(e) => setForm({ ...form, reason: e.target.value })}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   placeholder="e.g. Temporary access while accountant is on leave"
                 />
               </div>

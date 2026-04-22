@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
-const INPUT = 'w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+const INPUT = 'w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-gray-400 dark:placeholder-gray-500';
 
 export default function SchoolSettingsPage() {
   const [loading, setLoading]         = useState(true);
@@ -174,7 +174,7 @@ export default function SchoolSettingsPage() {
         </div>
 
         {schools.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 flex flex-col items-center justify-center py-20">
+          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 flex flex-col items-center justify-center py-20">
             <Building2 className="h-10 w-10 text-gray-300 mb-3" />
             <p className="text-gray-500 text-sm">No schools found</p>
           </div>
@@ -183,7 +183,7 @@ export default function SchoolSettingsPage() {
             {schools.map((school) => (
               <div
                 key={school.id}
-                className="bg-white rounded-2xl border border-gray-100 p-5 flex flex-col gap-3 hover:shadow-md transition-shadow"
+                className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 flex flex-col gap-3 hover:shadow-md transition-shadow"
               >
                 {/* School icon + name */}
                 <div className="flex items-start gap-3">
@@ -194,7 +194,7 @@ export default function SchoolSettingsPage() {
                     <School className="h-5 w-5 text-white" />
                   </div>
                   <div className="min-w-0">
-                    <p className="font-semibold text-gray-900 text-sm leading-snug">{school.name}</p>
+                    <p className="font-semibold text-gray-900 dark:text-white text-sm leading-snug">{school.name}</p>
                     {school.city && (
                       <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
                         <MapPin className="h-3 w-3" />
@@ -267,8 +267,8 @@ export default function SchoolSettingsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        <div className="flex border-b border-gray-100 overflow-x-auto">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
+        <div className="flex border-b border-gray-100 dark:border-gray-800 overflow-x-auto">
           {tabs.map(tab => (
             <button
               key={tab.id}
@@ -276,7 +276,7 @@ export default function SchoolSettingsPage() {
               className={`flex items-center gap-2 px-5 py-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
                 activeTab === tab.id
                   ? 'text-indigo-600 border-b-2 border-indigo-500'
-                  : 'text-gray-500 hover:text-gray-700'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
               }`}
             >
               <tab.icon className="h-4 w-4" />
@@ -292,62 +292,62 @@ export default function SchoolSettingsPage() {
             <div className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">School Name *</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">School Name *</label>
                   <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={INPUT} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Principal Name</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Principal Name</label>
                   <input type="text" value={form.principal_name} onChange={(e) => setForm({ ...form, principal_name: e.target.value })} className={INPUT} />
                 </div>
               </div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Contact Number</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Contact Number</label>
                   <input type="text" value={form.contact_number} onChange={(e) => setForm({ ...form, contact_number: e.target.value })} className={INPUT} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
                   <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={INPUT} />
                 </div>
               </div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Website</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Website</label>
                   <input type="text" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} className={INPUT} placeholder="www.myschool.com" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Fax</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Fax</label>
                   <input type="text" value={form.fax} onChange={(e) => setForm({ ...form, fax: e.target.value })} className={INPUT} />
                 </div>
               </div>
               <div className="grid sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Affiliation Board</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Affiliation Board</label>
                   <input type="text" value={form.affiliation_board} onChange={(e) => setForm({ ...form, affiliation_board: e.target.value })} className={INPUT} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Affiliation Number</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Affiliation Number</label>
                   <input type="text" value={form.affiliation_number} onChange={(e) => setForm({ ...form, affiliation_number: e.target.value })} className={INPUT} placeholder="CBSE/AFF/12345" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Academic Year</label>
                   <input type="text" value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: e.target.value })} className={INPUT} placeholder="2026-27" />
                 </div>
               </div>
               <div className="grid sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">School Type</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">School Type</label>
                   <select value={form.school_type} onChange={(e) => setForm({ ...form, school_type: e.target.value })} className={INPUT}>
                     <option value="">Select type</option>
                     <option>Co-Ed</option><option>Boys</option><option>Girls</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Establishment Year</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Establishment Year</label>
                   <input type="text" value={form.establishment_year} onChange={(e) => setForm({ ...form, establishment_year: e.target.value })} className={INPUT} placeholder="1995" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Medium of Instruction</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Medium of Instruction</label>
                   <select value={form.medium_of_instruction} onChange={(e) => setForm({ ...form, medium_of_instruction: e.target.value })} className={INPUT}>
                     <option value="">Select medium</option>
                     <option>English</option><option>Hindi</option>
@@ -356,7 +356,7 @@ export default function SchoolSettingsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Classes Offered</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Classes Offered</label>
                 <input type="text" value={form.classes_offered} onChange={(e) => setForm({ ...form, classes_offered: e.target.value })} className={INPUT} placeholder="Nursery, LKG, UKG, 1, 2 … 12" />
                 <p className="text-xs text-gray-400 mt-1">Comma separated</p>
               </div>
@@ -411,24 +411,24 @@ export default function SchoolSettingsPage() {
           {/* ENROLLMENT TAB */}
           {activeTab === 'enrollment' && (
             <div className="space-y-6">
-              <div className="bg-gray-50 rounded-xl p-4">
-                <p className="text-sm font-medium text-gray-700 mb-1">Preview:</p>
+              <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Preview:</p>
                 <p className="text-2xl font-bold" style={{ color: '#4f46e5' }}>{getEnrollmentPreview()}</p>
                 <p className="text-xs text-gray-400 mt-1">Next student will get this enrollment number</p>
               </div>
               <div className="grid sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Prefix <span className="text-gray-400 font-normal">(optional)</span></label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Prefix <span className="text-gray-400 font-normal">(optional)</span></label>
                   <input type="text" value={form.enrollment_prefix} onChange={(e) => setForm({ ...form, enrollment_prefix: e.target.value })} className={INPUT} placeholder="e.g. DHS" maxLength={10} />
                   <p className="text-xs text-gray-400 mt-1">Leave empty to skip prefix</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Starting Number <span className="text-red-400">*</span></label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Starting Number <span className="text-red-400">*</span></label>
                   <input type="number" value={form.enrollment_start} onChange={(e) => setForm({ ...form, enrollment_start: e.target.value })} className={INPUT} placeholder="10001" min={1} />
                   <p className="text-xs text-gray-400 mt-1">Next student gets this number</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Suffix <span className="text-gray-400 font-normal">(optional)</span></label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Suffix <span className="text-gray-400 font-normal">(optional)</span></label>
                   <select value={form.enrollment_year_format} onChange={(e) => setForm({ ...form, enrollment_year_format: e.target.value })} className={INPUT}>
                     <option value="none">None</option>
                     <option value="last2">Last 2 digits (e.g. {new Date().getFullYear().toString().slice(-2)})</option>
@@ -440,7 +440,7 @@ export default function SchoolSettingsPage() {
               </div>
               {form.enrollment_year_format === 'custom' && (
                 <div className="sm:w-1/3">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Custom Suffix Text</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Custom Suffix Text</label>
                   <input type="text" value={form.enrollment_suffix_custom} onChange={(e) => setForm({ ...form, enrollment_suffix_custom: e.target.value })} className={INPUT} placeholder="e.g. ABC" maxLength={20} />
                 </div>
               )}
@@ -462,15 +462,15 @@ export default function SchoolSettingsPage() {
             <div className="space-y-4">
               <div className="grid sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">City</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">City</label>
                   <input type="text" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={INPUT} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">State</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">State</label>
                   <input type="text" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} className={INPUT} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Pin Code</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Pin Code</label>
                   <input type="text" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={INPUT} placeholder="302001" />
                 </div>
               </div>
@@ -502,9 +502,9 @@ export default function SchoolSettingsPage() {
                   )}
                 </div>
                 {form.address_points.length > 0 && (
-                  <div className="mt-4 bg-gray-50 rounded-xl p-4">
-                    <p className="text-xs font-medium text-gray-500 mb-2">Preview (on documents):</p>
-                    {form.address_points.map((point, i) => point && <p key={i} className="text-xs text-gray-600">{point}</p>)}
+                  <div className="mt-4 bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
+                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Preview (on documents):</p>
+                    {form.address_points.map((point, i) => point && <p key={i} className="text-xs text-gray-600 dark:text-gray-300">{point}</p>)}
                   </div>
                 )}
               </div>
