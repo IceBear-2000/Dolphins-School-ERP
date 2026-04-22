@@ -200,12 +200,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setAdminOpen(next);
     localStorage.setItem('nav_admin_open', String(next));
   };
-  const toggleUsers = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const toggleUsers = () => {
     const next = !usersOpen;
     setUsersOpen(next);
     localStorage.setItem('nav_users_open', String(next));
   };
+  /* keep submenu open whenever on any users-group route */
+  useEffect(() => {
+    if (['/dashboard/users', '/dashboard/roles', '/dashboard/permissions'].includes(pathname)) {
+      setUsersOpen(true);
+    }
+  }, [pathname]);
+
   const handleLogout = () => { clearAuth(); router.push('/login'); };
 
   if (!user) return null;
@@ -214,7 +220,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isSuperAdmin = role === 'Super Admin';
   const isBranchAdmin = role === 'Branch Admin';
   const canManage    = isSuperAdmin || isBranchAdmin;
-  const isUsersChildActive = pathname === '/dashboard/roles' || pathname === '/dashboard/permissions';
+  const isUsersGroupActive = pathname === '/dashboard/users' || pathname === '/dashboard/roles' || pathname === '/dashboard/permissions';
 
   const NavLink = ({ href, icon: Icon, label, indent }: {
     href: string; icon: React.ElementType; label: string; indent: string;
@@ -284,14 +290,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
               {canManage && (
                 <>
-                  <button
-                    onClick={toggleUsers}
-                    className={`w-full flex items-center gap-2.5 pl-6 pr-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${isUsersChildActive ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white'}`}
-                  >
-                    <Users className={`h-4 w-4 flex-shrink-0 ${isUsersChildActive ? 'text-indigo-500' : 'text-gray-400 dark:text-gray-500'}`} />
-                    Users
-                    <ChevronDown className={`h-3.5 w-3.5 ml-auto transition-transform duration-200 ${isUsersChildActive ? 'text-indigo-400' : 'text-gray-400 dark:text-gray-500'} ${usersOpen ? '' : '-rotate-90'}`} />
-                  </button>
+                  {/* Users row: Link navigates, chevron only toggles submenu */}
+                  <div className={`flex items-center rounded-xl text-sm font-medium transition-all duration-150 ${isUsersGroupActive ? 'bg-indigo-50 dark:bg-indigo-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+                    <Link
+                      href="/dashboard/users"
+                      onClick={() => { setUsersOpen(true); setSidebarOpen(false); }}
+                      className={`flex items-center gap-2.5 pl-6 py-2 flex-1 min-w-0 ${isUsersGroupActive ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'}`}
+                    >
+                      <Users className={`h-4 w-4 flex-shrink-0 ${isUsersGroupActive ? 'text-indigo-500' : 'text-gray-400 dark:text-gray-500'}`} />
+                      Users
+                    </Link>
+                    <button
+                      onClick={toggleUsers}
+                      className={`flex-shrink-0 p-2 pr-3 rounded-r-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors ${isUsersGroupActive ? 'text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`}
+                      aria-label={usersOpen ? 'Collapse submenu' : 'Expand submenu'}
+                    >
+                      <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${usersOpen ? '' : '-rotate-90'}`} />
+                    </button>
+                  </div>
                   <div className={`overflow-hidden transition-all duration-200 ${usersOpen ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0'}`}>
                     <div className="mt-0.5 space-y-0.5">
                       {isSuperAdmin && <NavLink href="/dashboard/roles"       icon={Shield} label="Roles"       indent="pl-10" />}
