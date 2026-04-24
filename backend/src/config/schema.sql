@@ -123,3 +123,107 @@ INSERT INTO permissions (module, action, description) VALUES
   ('permissions', 'grant', 'Can grant permissions'),
   ('permissions', 'revoke', 'Can revoke permissions')
 ON CONFLICT DO NOTHING;
+
+-- ─── Module 2: Academic Structure ────────────────────────────────────────────
+
+-- Classes table
+CREATE TABLE IF NOT EXISTS classes (
+  id SERIAL PRIMARY KEY,
+  school_id INTEGER REFERENCES schools(id),
+  name VARCHAR(50) NOT NULL,
+  display_order INTEGER DEFAULT 0,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Sections table
+CREATE TABLE IF NOT EXISTS sections (
+  id SERIAL PRIMARY KEY,
+  class_id INTEGER REFERENCES classes(id),
+  school_id INTEGER REFERENCES schools(id),
+  name VARCHAR(10) NOT NULL,
+  class_teacher_id INTEGER REFERENCES users(id),
+  max_students INTEGER DEFAULT 40,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Students table
+CREATE TABLE IF NOT EXISTS students (
+  id SERIAL PRIMARY KEY,
+  school_id INTEGER REFERENCES schools(id),
+  enrollment_no VARCHAR(50) UNIQUE,
+  admission_no VARCHAR(50),
+  admission_date DATE,
+  academic_year VARCHAR(20),
+  class_id INTEGER REFERENCES classes(id),
+  section_id INTEGER REFERENCES sections(id),
+
+  -- Basic details
+  first_name VARCHAR(100) NOT NULL,
+  last_name VARCHAR(100),
+  dob DATE,
+  gender VARCHAR(10),
+  photo TEXT,
+  blood_group VARCHAR(5),
+  religion VARCHAR(50),
+  caste VARCHAR(50),
+  category VARCHAR(20),
+  aadhar_no VARCHAR(20),
+  mobile VARCHAR(20),
+  email VARCHAR(255),
+
+  -- Family details
+  father_name VARCHAR(100),
+  father_mobile VARCHAR(20),
+  father_email VARCHAR(100),
+  father_occupation VARCHAR(100),
+  father_photo TEXT,
+
+  mother_name VARCHAR(100),
+  mother_mobile VARCHAR(20),
+  mother_email VARCHAR(100),
+  mother_occupation VARCHAR(100),
+  mother_photo TEXT,
+
+  guardian_name VARCHAR(100),
+  guardian_mobile VARCHAR(20),
+  guardian_relation VARCHAR(50),
+  annual_income VARCHAR(50),
+
+  -- Address
+  current_address TEXT,
+  current_city VARCHAR(100),
+  current_state VARCHAR(100),
+  current_pincode VARCHAR(10),
+  permanent_address TEXT,
+  permanent_city VARCHAR(100),
+  permanent_state VARCHAR(100),
+  permanent_pincode VARCHAR(10),
+
+  -- Previous school
+  previous_school VARCHAR(255),
+  previous_board VARCHAR(100),
+  previous_class VARCHAR(50),
+  tc_number VARCHAR(50),
+  tc_date DATE,
+
+  -- Status
+  status VARCHAR(20) DEFAULT 'active',
+  left_date DATE,
+  left_reason TEXT,
+
+  created_by INTEGER REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Student documents table
+CREATE TABLE IF NOT EXISTS student_documents (
+  id SERIAL PRIMARY KEY,
+  student_id INTEGER REFERENCES students(id),
+  document_type VARCHAR(100),
+  document_name VARCHAR(255),
+  document_url TEXT,
+  uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

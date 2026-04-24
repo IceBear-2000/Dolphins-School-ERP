@@ -16,8 +16,9 @@ const userRoutes = require('./src/routes/userRoutes');
 const roleRoutes = require('./src/routes/roleRoutes');
 const permissionRoutes = require('./src/routes/permissionRoutes');
 const activityRoutes = require('./src/routes/activityRoutes');
+const classRoutes    = require('./src/routes/classRoutes');
+const studentRoutes  = require('./src/routes/studentRoutes');
 
-// Test route
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/schools', schoolRoutes);
@@ -25,6 +26,8 @@ app.use('/api/users', userRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/permissions', permissionRoutes);
 app.use('/api/activity-logs', activityRoutes);
+app.use('/api/classes', classRoutes);
+app.use('/api/students', studentRoutes);
 app.get('/', (req, res) => {
   res.json({
     message: 'School ERP API is running!',

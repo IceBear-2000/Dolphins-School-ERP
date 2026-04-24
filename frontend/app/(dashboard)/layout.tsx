@@ -14,6 +14,7 @@ import {
   Settings2,
   Settings,
   Activity,
+  BookOpen,
   UserCircle,
   LogOut,
   Menu,
@@ -26,6 +27,11 @@ import {
   Search,
   Sun,
   Moon,
+  UserCheck,
+  ClipboardList,
+  Scroll,
+  CreditCard,
+  TrendingUp,
 } from 'lucide-react';
 import SearchModal from './components/SearchModal';
 
@@ -70,6 +76,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [usersOpen, setUsersOpen] = useState(() => {
     if (typeof window === 'undefined') return true;
     const saved = localStorage.getItem('nav_users_open');
+    return saved === null ? true : saved === 'true';
+  });
+  const [studentOpen, setStudentOpen] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = localStorage.getItem('studentMenuOpen');
     return saved === null ? true : saved === 'true';
   });
 
@@ -200,6 +211,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setAdminOpen(next);
     localStorage.setItem('nav_admin_open', String(next));
   };
+  const toggleStudent = () => {
+    const next = !studentOpen;
+    setStudentOpen(next);
+    localStorage.setItem('studentMenuOpen', String(next));
+  };
   const toggleUsers = () => {
     const next = !usersOpen;
     setUsersOpen(next);
@@ -216,10 +232,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!user) return null;
 
-  const role         = user.role;
-  const isSuperAdmin = role === 'Super Admin';
-  const isBranchAdmin = role === 'Branch Admin';
-  const canManage    = isSuperAdmin || isBranchAdmin;
+  const role            = user.role;
+  const isSuperAdmin    = role === 'Super Admin';
+  const isBranchAdmin   = role === 'Branch Admin';
+  const isTeacher       = role === 'Teacher';
+  const canManage       = isSuperAdmin || isBranchAdmin;
+  const canStudentMenu  = canManage || isTeacher;
   const isUsersGroupActive = pathname === '/dashboard/users' || pathname === '/dashboard/roles' || pathname === '/dashboard/permissions';
 
   const NavLink = ({ href, icon: Icon, label, indent }: {
@@ -285,7 +303,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <div className="mt-0.5 space-y-0.5">
               {isSuperAdmin && <NavLink href="/dashboard" icon={LayoutDashboard} label="Dashboard" indent="pl-6" />}
               {isSuperAdmin && <NavLink href="/dashboard/schools" icon={School} label="School" indent="pl-6" />}
-              {canManage    && <NavLink href="/dashboard/school-settings" icon={Settings} label="School Settings" indent="pl-6" />}
+              {canManage    && <NavLink href="/dashboard/school-settings" icon={Settings}  label="School Settings" indent="pl-6" />}
               {canManage    && <NavLink href="/dashboard/activity-logs"   icon={Activity} label="Activity Logs"   indent="pl-6" />}
 
               {canManage && (
@@ -318,6 +336,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               )}
             </div>
           </div>
+
+          {/* ── Student Management ── */}
+          {canStudentMenu && (
+            <div className="mt-2">
+              <button onClick={toggleStudent} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-150">
+                <GraduationCap className="h-4 w-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
+                Student Management
+                <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 dark:text-gray-500 transition-transform duration-200 ${studentOpen ? '' : '-rotate-90'}`} />
+              </button>
+
+              <div className={`overflow-hidden transition-all duration-200 ${studentOpen ? 'max-h-72 opacity-100' : 'max-h-0 opacity-0'}`}>
+                <div className="mt-0.5 space-y-0.5">
+                  {canManage      && <NavLink href="/dashboard/classes"    icon={BookOpen}      label="Classes & Sections"   indent="pl-6" />}
+                  {canStudentMenu && <NavLink href="/dashboard/students"   icon={UserCheck}     label="Students"             indent="pl-6" />}
+                  {canManage      && <NavLink href="/dashboard/admissions" icon={ClipboardList} label="Admissions"           indent="pl-6" />}
+                  {canManage      && <NavLink href="/dashboard/tc"         icon={Scroll}        label="Transfer Certificate" indent="pl-6" />}
+                  {canManage      && <NavLink href="/dashboard/id-cards"   icon={CreditCard}    label="ID Cards"             indent="pl-6" />}
+                  {canManage      && <NavLink href="/dashboard/promotions" icon={TrendingUp}    label="Promotions"           indent="pl-6" />}
+                </div>
+              </div>
+            </div>
+          )}
         </nav>
 
         {/* Profile + Logout */}
