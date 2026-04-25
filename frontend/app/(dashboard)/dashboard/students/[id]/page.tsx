@@ -410,7 +410,7 @@ export default function StudentProfilePage() {
   const Current  = CONTENT[tab];
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="space-y-5">
       <Toaster position="top-right" />
 
       {statusOpen && <div className="fixed inset-0 z-10" onClick={() => setStatusOpen(false)} />}

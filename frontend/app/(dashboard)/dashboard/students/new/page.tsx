@@ -6,7 +6,7 @@ import api from '@/lib/api';
 import { getUser } from '@/lib/auth';
 import {
   ArrowLeft, ChevronLeft, ChevronRight, Check,
-  Loader2, Upload, X, Camera,
+  Loader2, Upload, X, Camera, Plus,
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -19,7 +19,7 @@ type FormState = {
   // Basic
   sr_no: string; academic_year: string; school_id: string;
   class_id: string; section_id: string;
-  first_name: string; last_name: string;
+  full_name: string; first_name: string; last_name: string;
   date_of_birth: string; place_of_birth: string;
   gender: string; blood_group: string;
   religion: string; category: string; nationality: string;
@@ -68,9 +68,49 @@ const TABS = [
   { label: 'Other Info'      },
 ];
 
-const BLOOD_GROUPS  = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-const CATEGORIES    = ['General', 'OBC', 'SC', 'ST', 'EWS'];
-const OCCUPATIONS   = ['Service', 'Business', 'Farmer', 'Doctor', 'Engineer', 'Teacher', 'Other'];
+const BLOOD_GROUPS        = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+const DEFAULT_CATEGORIES  = ['General', 'OBC', 'SC', 'ST', 'EWS'];
+const DEFAULT_RELIGIONS   = ['Hindu', 'Muslim', 'Christian', 'Sikh', 'Buddhist', 'Jain', 'Parsi', 'Other'];
+const OCCUPATIONS         = ['Service', 'Business', 'Farmer', 'Doctor', 'Engineer', 'Teacher', 'Other'];
+
+const CITIES_BY_STATE: Record<string, string[]> = {
+  'Andhra Pradesh':   ['Visakhapatnam','Vijayawada','Guntur','Nellore','Kurnool','Tirupati','Kakinada','Rajahmundry','Kadapa','Anantapur'],
+  'Arunachal Pradesh':['Itanagar','Naharlagun','Pasighat','Tezpur'],
+  'Assam':            ['Guwahati','Silchar','Dibrugarh','Jorhat','Nagaon','Tinsukia','Tezpur','Bongaigaon'],
+  'Bihar':            ['Patna','Gaya','Bhagalpur','Muzaffarpur','Purnia','Darbhanga','Bihar Sharif','Arrah','Begusarai','Katihar'],
+  'Chhattisgarh':     ['Raipur','Bhilai','Bilaspur','Korba','Durg','Rajnandgaon','Jagdalpur','Ambikapur'],
+  'Goa':              ['Panaji','Margao','Vasco da Gama','Mapusa','Ponda'],
+  'Gujarat':          ['Ahmedabad','Surat','Vadodara','Rajkot','Bhavnagar','Jamnagar','Junagadh','Gandhinagar','Anand','Nadiad','Morbi','Surendranagar'],
+  'Haryana':          ['Faridabad','Gurgaon','Panipat','Ambala','Yamunanagar','Rohtak','Hisar','Karnal','Sonipat','Panchkula','Bhiwani','Sirsa'],
+  'Himachal Pradesh': ['Shimla','Mandi','Solan','Dharamsala','Kullu','Hamirpur','Una','Bilaspur'],
+  'Jharkhand':        ['Ranchi','Jamshedpur','Dhanbad','Bokaro','Deoghar','Hazaribagh','Giridih','Ramgarh'],
+  'Karnataka':        ['Bengaluru','Hubli','Mysuru','Mangaluru','Belagavi','Kalaburagi','Ballari','Vijayapura','Davangere','Shivamogga','Tumkur','Bidar'],
+  'Kerala':           ['Thiruvananthapuram','Kochi','Kozhikode','Thrissur','Kollam','Kannur','Palakkad','Alappuzha','Malappuram','Kottayam'],
+  'Madhya Pradesh':   ['Indore','Bhopal','Jabalpur','Gwalior','Ujjain','Sagar','Dewas','Satna','Ratlam','Rewa','Singrauli'],
+  'Maharashtra':      ['Mumbai','Pune','Nagpur','Thane','Nashik','Aurangabad','Solapur','Kolhapur','Amravati','Nanded','Sangli','Jalgaon','Akola','Latur','Dhule','Ahmednagar'],
+  'Manipur':          ['Imphal','Thoubal','Kakching','Churachandpur'],
+  'Meghalaya':        ['Shillong','Tura','Jowai'],
+  'Mizoram':          ['Aizawl','Lunglei','Champhai'],
+  'Nagaland':         ['Kohima','Dimapur','Mokokchung'],
+  'Odisha':           ['Bhubaneswar','Cuttack','Rourkela','Brahmapur','Sambalpur','Puri','Balasore','Bhadrak','Baripada'],
+  'Punjab':           ['Ludhiana','Amritsar','Jalandhar','Patiala','Bathinda','Mohali','Pathankot','Hoshiarpur','Moga','Firozpur'],
+  'Rajasthan':        ['Jaipur','Jodhpur','Kota','Bikaner','Ajmer','Udaipur','Bhilwara','Alwar','Bharatpur','Sikar','Pali','Sri Ganganagar','Barmer','Jhunjhunu','Chittorgarh'],
+  'Sikkim':           ['Gangtok','Namchi','Geyzing','Mangan'],
+  'Tamil Nadu':       ['Chennai','Coimbatore','Madurai','Tiruchirappalli','Salem','Tirunelveli','Tiruppur','Vellore','Erode','Thoothukudi','Dindigul','Thanjavur'],
+  'Telangana':        ['Hyderabad','Warangal','Nizamabad','Khammam','Karimnagar','Ramagundam','Mahbubnagar','Nalgonda','Adilabad'],
+  'Tripura':          ['Agartala','Dharmanagar','Udaipur','Kailasahar'],
+  'Uttar Pradesh':    ['Lucknow','Agra','Varanasi','Kanpur','Meerut','Prayagraj','Ghaziabad','Noida','Bareilly','Aligarh','Moradabad','Saharanpur','Gorakhpur','Mathura','Jhansi','Muzaffarnagar','Firozabad','Rampur','Shahjahanpur'],
+  'Uttarakhand':      ['Dehradun','Haridwar','Roorkee','Haldwani','Rudrapur','Kashipur','Rishikesh','Nainital'],
+  'West Bengal':      ['Kolkata','Howrah','Asansol','Siliguri','Durgapur','Bardhaman','Malda','Baharampur','Kharagpur'],
+  'Andaman and Nicobar Islands': ['Port Blair'],
+  'Chandigarh':       ['Chandigarh'],
+  'Dadra and Nagar Haveli and Daman and Diu': ['Daman','Silvassa','Diu'],
+  'Delhi':            ['New Delhi','Noida','Dwarka','Rohini','Janakpuri','Karol Bagh','Saket','Lajpat Nagar'],
+  'Jammu and Kashmir':['Srinagar','Jammu','Anantnag','Baramulla','Sopore','Kathua','Udhampur'],
+  'Ladakh':           ['Leh','Kargil'],
+  'Lakshadweep':      ['Kavaratti'],
+  'Puducherry':       ['Puducherry','Karaikal','Mahe','Yanam'],
+};
 
 const INDIAN_STATES = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
@@ -97,7 +137,7 @@ const ACADEMIC_YEARS = Array.from({ length: 11 }, (_, i) => {
 const EMPTY: FormState = {
   sr_no: '', academic_year: getDefaultYear(), school_id: '',
   class_id: '', section_id: '',
-  first_name: '', last_name: '',
+  full_name: '', first_name: '', last_name: '',
   date_of_birth: '', place_of_birth: '',
   gender: '', blood_group: '',
   religion: '', category: '', nationality: 'Indian',
@@ -165,6 +205,114 @@ function SectionHead({ title }: { title: string }) {
     <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest pb-2 border-b border-gray-100 dark:border-gray-700 mb-4">
       {title}
     </h3>
+  );
+}
+
+// Dropdown with ability to add & persist custom options via localStorage
+function SelectWithAdd({
+  value, onChange, defaultOptions, storageKey, placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  defaultOptions: string[];
+  storageKey: string;
+  placeholder?: string;
+}) {
+  const [custom, setCustom] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch { return []; }
+  });
+  const [adding, setAdding] = useState(false);
+  const [newVal, setNewVal] = useState('');
+
+  const allOpts = [...defaultOptions, ...custom.filter(c => !defaultOptions.includes(c))];
+
+  const confirm = () => {
+    const t = newVal.trim();
+    if (!t || allOpts.includes(t)) { setAdding(false); setNewVal(''); return; }
+    const updated = [...custom, t];
+    setCustom(updated);
+    localStorage.setItem(storageKey, JSON.stringify(updated));
+    onChange(t);
+    setAdding(false);
+    setNewVal('');
+  };
+
+  if (adding) {
+    return (
+      <div className="flex gap-2">
+        <input
+          autoFocus
+          className={iCls}
+          value={newVal}
+          onChange={e => setNewVal(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } if (e.key === 'Escape') { setAdding(false); setNewVal(''); } }}
+          placeholder="Type new option and press Enter"
+        />
+        <button type="button" onClick={confirm}
+          className="px-3 rounded-xl bg-indigo-600 text-white text-sm hover:bg-indigo-700 flex-shrink-0">
+          Add
+        </button>
+        <button type="button" onClick={() => { setAdding(false); setNewVal(''); }}
+          className="px-3 rounded-xl border border-gray-200 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-300 flex-shrink-0">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex gap-2">
+      <select className={iCls} value={value} onChange={e => onChange(e.target.value)}>
+        <option value="">{placeholder || 'Select'}</option>
+        {allOpts.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+      <button type="button" onClick={() => setAdding(true)}
+        title="Add custom option"
+        className="px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400
+          hover:border-indigo-400 hover:text-indigo-600 dark:hover:border-indigo-500 dark:hover:text-indigo-400
+          transition-colors flex-shrink-0">
+        <Plus className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+// City dropdown that auto-populates based on selected state
+function CitySelect({ state, value, onChange }: { state: string; value: string; onChange: (v: string) => void }) {
+  const cities = CITIES_BY_STATE[state] || [];
+  const isCustom = !!(value && !cities.includes(value));
+  const [showOther, setShowOther] = useState(isCustom);
+
+  useEffect(() => { setShowOther(false); }, [state]);
+
+  if (!state) {
+    return <input className={iCls} value={value} onChange={e => onChange(e.target.value)} placeholder="Select state first" disabled />;
+  }
+
+  return (
+    <div className="space-y-1">
+      <select
+        className={iCls}
+        value={isCustom ? '__other__' : value}
+        onChange={e => {
+          if (e.target.value === '__other__') { setShowOther(true); onChange(''); }
+          else { setShowOther(false); onChange(e.target.value); }
+        }}
+      >
+        <option value="">Select city</option>
+        {cities.map(c => <option key={c} value={c}>{c}</option>)}
+        <option value="__other__">Other (type below)</option>
+      </select>
+      {(isCustom || showOther) && (
+        <input
+          autoFocus
+          className={iCls}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder="Type city name"
+        />
+      )}
+    </div>
   );
 }
 
@@ -307,34 +455,46 @@ export default function NewStudentPage() {
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!form.first_name.trim()) e.first_name   = 'Required';
-    if (!form.class_id)          e.class_id     = 'Required';
-    if (!form.section_id)        e.section_id   = 'Required';
-    if (!form.academic_year)     e.academic_year = 'Required';
+    if (!form.full_name.trim()) e.full_name     = 'Required';
+    if (!form.class_id)         e.class_id      = 'Required';
+    if (!form.section_id)       e.section_id    = 'Required';
+    if (!form.academic_year)    e.academic_year = 'Required';
     setErr(e);
-    return Object.keys(e).length === 0;
+    return e;
   };
 
   const handleSubmit = async () => {
-    if (!validate()) {
-      toast.error('Please fill required fields (Basic Info tab)');
-      setTab(0);
+    const errs = validate();
+    if (Object.keys(errs).length > 0) {
+      if (errs.academic_year && !errs.full_name && !errs.class_id && !errs.section_id) {
+        toast.error('Please select Academic Year (Other Info tab)');
+        setTab(5);
+      } else {
+        toast.error('Please fill required fields (Basic Info tab)');
+        setTab(0);
+      }
       return;
     }
     setSub(true);
     try {
+      // Split full_name into first_name + last_name
+      const nameParts  = form.full_name.trim().split(/\s+/);
+      const first_name = nameParts[0] || '';
+      const last_name  = nameParts.slice(1).join(' ');
+
       const body: Record<string, any> = {
-        class_id:    parseInt(form.class_id),
-        section_id:  parseInt(form.section_id),
+        class_id:      parseInt(form.class_id),
+        section_id:    parseInt(form.section_id),
         academic_year: form.academic_year,
-        first_name:  form.first_name.trim(),
+        first_name,
+        last_name:     last_name || undefined,
         admission_date: form.admission_date || undefined,
         status: 'active',
       };
 
       // Optional string fields — only include if non-empty
       const optStr: (keyof FormState)[] = [
-        'sr_no', 'last_name', 'date_of_birth', 'place_of_birth', 'blood_group',
+        'sr_no', 'date_of_birth', 'place_of_birth', 'blood_group',
         'religion', 'category', 'nationality', 'belongs_to', 'mark_of_identification',
         'student_aadhar_no', 'mobile', 'school_email', 'personal_email', 'photo_url', 'student_remarks',
         'father_name', 'father_mobile', 'father_email', 'father_occupation', 'father_occupation_details',
@@ -376,8 +536,11 @@ export default function NewStudentPage() {
     }
   };
 
-  const tabHasError = (i: number) => i === 0 &&
-    !!(errors.first_name || errors.class_id || errors.section_id || errors.academic_year);
+  const tabHasError = (i: number) => {
+    if (i === 0) return !!(errors.full_name || errors.class_id || errors.section_id);
+    if (i === 5) return !!errors.academic_year;
+    return false;
+  };
 
   // ── Tab renderers ──────────────────────────────────────────────────────────
 
@@ -388,15 +551,19 @@ export default function NewStudentPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="sm:col-span-2">
+          <Lbl req>Student Full Name</Lbl>
+          <input
+            className={errors.full_name ? iErr : iCls}
+            value={form.full_name}
+            onChange={f('full_name')}
+            placeholder="e.g. Sunil Kumar Jangid"
+          />
+          {errors.full_name && <p className="text-xs text-red-500 mt-1">{errors.full_name}</p>}
+        </div>
         <div>
           <Lbl>SR No</Lbl>
           <input className={iCls} value={form.sr_no} onChange={f('sr_no')} placeholder="Auto / manual" />
-        </div>
-        <div>
-          <Lbl req>Academic Year</Lbl>
-          <select className={errors.academic_year ? iErr : iCls} value={form.academic_year} onChange={f('academic_year')}>
-            {ACADEMIC_YEARS.map(y => <option key={y} value={y}>{y}</option>)}
-          </select>
         </div>
         <div>
           <Lbl req>Class</Lbl>
@@ -417,15 +584,6 @@ export default function NewStudentPage() {
             {sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           {errors.section_id && <p className="text-xs text-red-500 mt-1">{errors.section_id}</p>}
-        </div>
-        <div>
-          <Lbl req>First Name</Lbl>
-          <input className={errors.first_name ? iErr : iCls} value={form.first_name} onChange={f('first_name')} placeholder="First name" />
-          {errors.first_name && <p className="text-xs text-red-500 mt-1">{errors.first_name}</p>}
-        </div>
-        <div>
-          <Lbl>Last Name</Lbl>
-          <input className={iCls} value={form.last_name} onChange={f('last_name')} placeholder="Last name" />
         </div>
         <div>
           <Lbl>Date of Birth</Lbl>
@@ -449,14 +607,23 @@ export default function NewStudentPage() {
         </div>
         <div>
           <Lbl>Religion</Lbl>
-          <input className={iCls} value={form.religion} onChange={f('religion')} placeholder="e.g. Hindu, Muslim" />
+          <SelectWithAdd
+            value={form.religion}
+            onChange={v => setF(p => ({ ...p, religion: v }))}
+            defaultOptions={DEFAULT_RELIGIONS}
+            storageKey="erp_religions"
+            placeholder="Select religion"
+          />
         </div>
         <div>
           <Lbl>Category</Lbl>
-          <select className={iCls} value={form.category} onChange={f('category')}>
-            <option value="">Select</option>
-            {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <SelectWithAdd
+            value={form.category}
+            onChange={v => setF(p => ({ ...p, category: v }))}
+            defaultOptions={DEFAULT_CATEGORIES}
+            storageKey="erp_categories"
+            placeholder="Select category"
+          />
         </div>
         <div>
           <Lbl>Nationality</Lbl>
@@ -584,13 +751,16 @@ export default function NewStudentPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="sm:col-span-2 lg:col-span-3"><Lbl>Address Line 1</Lbl><input className={iCls} value={form.address_line1} onChange={f('address_line1')} placeholder="House No, Street" /></div>
           <div className="sm:col-span-2 lg:col-span-3"><Lbl>Address Line 2</Lbl><input className={iCls} value={form.address_line2} onChange={f('address_line2')} placeholder="Area, Landmark" /></div>
-          <div><Lbl>City</Lbl><input className={iCls} value={form.city} onChange={f('city')} placeholder="City" /></div>
           <div>
             <Lbl>State</Lbl>
-            <select className={iCls} value={form.state} onChange={f('state')}>
+            <select className={iCls} value={form.state} onChange={e => setF(p => ({ ...p, state: e.target.value, city: '' }))}>
               <option value="">Select state</option>
               {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
+          </div>
+          <div>
+            <Lbl>City</Lbl>
+            <CitySelect state={form.state} value={form.city} onChange={v => setF(p => ({ ...p, city: v }))} />
           </div>
           <div><Lbl>Pincode</Lbl><input className={iCls} value={form.pincode} onChange={f('pincode')} placeholder="6-digit" maxLength={6} type="tel" /></div>
         </div>
@@ -613,15 +783,21 @@ export default function NewStudentPage() {
             <Lbl>Address</Lbl>
             <input className={iCls} value={form.same_address ? form.address_line1 : form.perm_address} onChange={f('perm_address')} readOnly={form.same_address} placeholder="Permanent address" />
           </div>
-          <div><Lbl>City</Lbl><input className={iCls} value={form.same_address ? form.city : form.perm_city} onChange={f('perm_city')} readOnly={form.same_address} placeholder="City" /></div>
           <div>
             <Lbl>State</Lbl>
             {form.same_address
               ? <input className={iCls} value={form.state} readOnly />
-              : <select className={iCls} value={form.perm_state} onChange={f('perm_state')}>
+              : <select className={iCls} value={form.perm_state} onChange={e => setF(p => ({ ...p, perm_state: e.target.value, perm_city: '' }))}>
                   <option value="">Select state</option>
                   {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
+            }
+          </div>
+          <div>
+            <Lbl>City</Lbl>
+            {form.same_address
+              ? <input className={iCls} value={form.city} readOnly />
+              : <CitySelect state={form.perm_state} value={form.perm_city} onChange={v => setF(p => ({ ...p, perm_city: v }))} />
             }
           </div>
           <div><Lbl>Pincode</Lbl><input className={iCls} value={form.same_address ? form.pincode : form.perm_pincode} onChange={f('perm_pincode')} readOnly={form.same_address} placeholder="6-digit" maxLength={6} type="tel" /></div>
@@ -679,6 +855,13 @@ export default function NewStudentPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
+          <Lbl req>Academic Year</Lbl>
+          <select className={errors.academic_year ? iErr : iCls} value={form.academic_year} onChange={f('academic_year')}>
+            {ACADEMIC_YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+          {errors.academic_year && <p className="text-xs text-red-500 mt-1">{errors.academic_year}</p>}
+        </div>
+        <div>
           <Lbl>Admission Date</Lbl>
           <input type="date" className={iCls} value={form.admission_date} onChange={f('admission_date')} />
         </div>
@@ -693,27 +876,51 @@ export default function NewStudentPage() {
         )}
       </div>
 
-      <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 space-y-2 border border-gray-100 dark:border-gray-700">
-        <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-3">Summary</p>
-        {[
-          ['Name',          [form.first_name, form.last_name].filter(Boolean).join(' ')],
-          ['Class',         classes.find(c => c.id.toString() === form.class_id)?.name],
-          ['Section',       sections.find(s => s.id.toString() === form.section_id)?.name],
-          ['Academic Year', form.academic_year],
-          ['Father',        form.father_name],
-          ['Admission Date',form.admission_date],
-        ].map(([label, val]) => (
-          <div key={label as string} className="flex gap-2 text-sm">
-            <span className="text-gray-400 dark:text-gray-500 w-32 flex-shrink-0">{label}:</span>
-            <span className="text-gray-900 dark:text-white font-medium">{(val as string) || '—'}</span>
-          </div>
-        ))}
+      <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700">
+        <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-3">Form Summary</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1.5">
+          {([
+            ['Student Name',   form.full_name],
+            ['Class',         classes.find(c => c.id.toString() === form.class_id)?.name],
+            ['Section',       sections.find(s => s.id.toString() === form.section_id)?.name],
+            ['Academic Year', form.academic_year],
+            ['SR No',         form.sr_no],
+            ['Gender',        form.gender],
+            ['Date of Birth', form.date_of_birth],
+            ['Blood Group',   form.blood_group],
+            ['Religion',      form.religion],
+            ['Category',      form.category],
+            ['Mobile',        form.mobile],
+            ['School Email',  form.school_email],
+            ['Father Name',   form.father_name],
+            ['Father Mobile', form.father_mobile],
+            ['Mother Name',   form.mother_name],
+            ['Mother Mobile', form.mother_mobile],
+            ['Current Address', [form.address_line1, form.city, form.state, form.pincode].filter(Boolean).join(', ')],
+            ['Prev School',   form.prev_school_name],
+            ['TC No',         form.tc_no],
+            ['Admission Date',form.admission_date],
+          ] as [string, string | undefined][]).filter(([, v]) => v).map(([label, val]) => (
+            <div key={label} className="flex gap-2 text-sm">
+              <span className="text-gray-400 dark:text-gray-500 w-36 flex-shrink-0 truncate">{label}:</span>
+              <span className="text-gray-900 dark:text-white font-medium truncate">{val}</span>
+            </div>
+          ))}
+          {![...([
+            form.full_name, form.class_id, form.section_id, form.academic_year,
+            form.sr_no, form.gender, form.date_of_birth, form.blood_group,
+            form.religion, form.category, form.mobile, form.school_email,
+            form.father_name, form.father_mobile, form.mother_name, form.mother_mobile,
+            form.address_line1, form.prev_school_name, form.tc_no, form.admission_date,
+          ])].some(Boolean) && (
+            <p className="sm:col-span-2 text-sm text-gray-400 dark:text-gray-500 italic">No data filled yet — go back and fill in the tabs.</p>
+          )}
+        </div>
       </div>
     </div>
   );
 
   const CONTENT = [BasicTab, FamilyTab, AddressTab, PrevTab, DocsTab, OtherTab];
-  const Current = CONTENT[tab];
 
   return (
     <div className="space-y-5">
@@ -759,7 +966,7 @@ export default function NewStudentPage() {
 
       {/* Tab content */}
       <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-700 p-6">
-        <Current />
+        {CONTENT[tab]()}
       </div>
 
       {/* Navigation */}
