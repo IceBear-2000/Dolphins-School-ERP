@@ -483,7 +483,7 @@ export default function EditStudentPage() {
           guardian_address:        s.guardian_address || '',
           guardian_photo:          s.guardian_photo || '',
           address_line1:           s.address_line1 || '',
-          address_line2:           '',
+          address_line2:           s.address_line2 || '',
           city:                    s.city || '',
           state:                   s.state || '',
           pincode:                 s.pincode || '',
