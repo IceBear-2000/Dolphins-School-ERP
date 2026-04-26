@@ -45,13 +45,14 @@ export default function SchoolSettingsPage() {
       if (u?.role === 'Super Admin') {
         const res = await api.get('/schools');
         setSchools(res.data.schools);
+        if (res.data.schools.length > 0) loadSchool(res.data.schools[0]);
       } else {
+        // Branch Admin — fetch only their own school
         const res = await api.get(`/schools/${u.school_id}`);
         loadSchool(res.data.school);
-        setEditMode(true);
       }
     } catch {
-      toast.error('Failed to fetch schools');
+      toast.error('Failed to fetch school settings');
     } finally {
       setLoading(false);
     }

@@ -108,10 +108,10 @@ const issueTC = async (req, res) => {
       ]
     );
 
-    // Update student status to tc_issued
+    // Update student status to transferred (TC issued)
     await query(
       `UPDATE students SET
-        status = 'tc_issued',
+        status = 'transferred',
         tc_issued_date = $1,
         tc_issued_no = $2,
         tc_reason = $3,

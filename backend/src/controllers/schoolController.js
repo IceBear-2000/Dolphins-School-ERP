@@ -25,6 +25,13 @@ const getAllSchools = async (req, res) => {
 const getSchool = async (req, res) => {
   try {
     const { id } = req.params;
+    const isSuperAdmin = req.user.role_name === 'Super Admin';
+
+    // Branch Admin can only view their own school
+    if (!isSuperAdmin && req.user.school_id !== parseInt(id)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
     const result = await query(
       `SELECT id, name, address, city, state, contact_number,
               email, principal_name, affiliation_board, affiliation_number,
@@ -107,6 +114,11 @@ const createSchool = async (req, res) => {
 const updateSchool = async (req, res) => {
   try {
     const { id } = req.params;
+    const isSuperAdmin = req.user.role_name === 'Super Admin';
+    if (!isSuperAdmin && req.user.school_id !== parseInt(id)) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
     const {
       name, address, city, state, contact_number,
       email, principal_name, affiliation_board, affiliation_number,

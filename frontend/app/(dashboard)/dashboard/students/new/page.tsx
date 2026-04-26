@@ -409,9 +409,10 @@ export default function NewStudentPage() {
   const [submitting, setSub] = useState(false);
   const [errors, setErr]     = useState<Record<string, string>>({});
   const [success, setSucc]   = useState(false);
-  const [enrollment, setEnr] = useState('');
-  const [newId, setNewId]    = useState<number | null>(null);
-  const [user, setUser]      = useState<any>(null);
+  const [enrollment, setEnr]       = useState('');
+  const [newId, setNewId]          = useState<number | null>(null);
+  const [user, setUser]            = useState<any>(null);
+  const [enrollPreview, setEnrollPreview] = useState<string>('');
 
   const f = <K extends keyof FormState>(k: K) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -428,6 +429,29 @@ export default function NewStudentPage() {
       api.get('/schools').then(r => setSch(r.data.schools)).catch(() => {});
     }
   }, []);
+
+  // Fetch school enrollment settings to build the preview
+  useEffect(() => {
+    const schoolId = user?.school_id
+      ? user.school_id
+      : form.school_id ? parseInt(form.school_id) : null;
+    if (!schoolId) return;
+
+    api.get(`/schools/${schoolId}`).then(r => {
+      const s = r.data.school;
+      if (!s) return;
+      const prefix     = s.enrollment_prefix      || '';
+      const start      = s.enrollment_start        || 1001;
+      const yearFormat = s.enrollment_year_format  || 'none';
+      const parts: string[] = [];
+      if (prefix) parts.push(prefix);
+      parts.push(String(start));
+      const yr = new Date().getFullYear();
+      if (yearFormat === 'last2') parts.push(String(yr).slice(-2));
+      else if (yearFormat === 'full') parts.push(String(yr));
+      setEnrollPreview(parts.join('/'));
+    }).catch(() => {});
+  }, [user, form.school_id]);
 
   useEffect(() => {
     if (form.class_id) {
@@ -847,9 +871,18 @@ export default function NewStudentPage() {
   const OtherTab = () => (
     <div className="space-y-5">
       <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800 rounded-xl p-4">
-        <p className="text-sm font-semibold text-indigo-800 dark:text-indigo-300">Enrollment Number</p>
-        <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5">
-          Will be auto-generated from school's enrollment settings on submit.
+        <p className="text-sm font-semibold text-indigo-800 dark:text-indigo-300 mb-2">Enrollment Number Preview</p>
+        {enrollPreview ? (
+          <p className="text-2xl font-bold font-mono text-indigo-700 dark:text-indigo-200 tracking-wide">
+            {enrollPreview}
+          </p>
+        ) : (
+          <p className="text-sm text-indigo-400 dark:text-indigo-500 italic">
+            Loading from school settings…
+          </p>
+        )}
+        <p className="text-xs text-indigo-500 dark:text-indigo-400 mt-2">
+          This will be auto-generated when student is admitted
         </p>
       </div>
 

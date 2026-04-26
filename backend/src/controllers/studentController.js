@@ -99,89 +99,92 @@ const SELECT_ALIASES = `
   s.name   AS school_name
 `;
 
-const generateEnrollmentNo = async (schoolId, academicYear) => {
-  const school = await query(
-    'SELECT enrollment_prefix, enrollment_start, enrollment_year_format FROM schools WHERE id = $1',
-    [schoolId]
-  );
-  const row     = school.rows[0] || {};
-  const prefix  = row.enrollment_prefix || 'STU';
-  const start   = parseInt(row.enrollment_start || '1', 10);
-  const yearFmt = row.enrollment_year_format || 'YYYY-YY';
+const generateEnrollmentNo = async (schoolId) => {
+  try {
+    const schoolData = await query(
+      'SELECT enrollment_prefix, enrollment_start, enrollment_year_format FROM schools WHERE id = $1',
+      [schoolId]
+    );
 
-  let yearPart = '';
-  if (academicYear) {
-    yearPart = yearFmt === 'YYYY-YY' ? academicYear.substring(0, 7) : academicYear.substring(0, 4);
+    if (schoolData.rows.length === 0) return null;
+
+    const prefix    = schoolData.rows[0].enrollment_prefix    || '';
+    const startNum  = parseInt(schoolData.rows[0].enrollment_start) || 1001;
+    const yearFormat = schoolData.rows[0].enrollment_year_format || 'none';
+
+    const lastStudent = await query(
+      'SELECT enrollment_no FROM students WHERE school_id = $1 ORDER BY id DESC LIMIT 1',
+      [schoolId]
+    );
+
+    let nextNum = startNum;
+
+    if (lastStudent.rows.length > 0 && lastStudent.rows[0].enrollment_no) {
+      const lastNo = lastStudent.rows[0].enrollment_no;
+      // Strip known prefix so we reliably land on the sequence segment
+      const withoutPrefix = prefix && lastNo.startsWith(prefix + '/')
+        ? lastNo.slice(prefix.length + 1)
+        : lastNo;
+      const numStr  = withoutPrefix.split('/')[0];
+      const lastNum = parseInt(numStr, 10);
+      if (!isNaN(lastNum) && lastNum >= startNum) {
+        nextNum = lastNum + 1;
+      }
+    }
+
+    const parts = [];
+    if (prefix) parts.push(prefix);
+    parts.push(nextNum.toString());
+    if (yearFormat === 'last2') parts.push(new Date().getFullYear().toString().slice(-2));
+    if (yearFormat === 'full')  parts.push(new Date().getFullYear().toString());
+
+    return parts.join('/');
+  } catch (error) {
+    console.error('Enrollment error:', error);
+    return null;
   }
-
-  const last = await query(
-    `SELECT enrollment_no FROM students WHERE school_id = $1 AND academic_year = $2 ORDER BY id DESC LIMIT 1`,
-    [schoolId, academicYear]
-  );
-
-  let nextNum = start;
-  if (last.rows.length > 0) {
-    const match = (last.rows[0].enrollment_no || '').match(/(\d+)$/);
-    if (match) nextNum = parseInt(match[1], 10) + 1;
-  }
-
-  const padded = String(nextNum).padStart(4, '0');
-  return yearPart ? `${prefix}${yearPart}${padded}` : `${prefix}${padded}`;
 };
 
 const getAllStudents = async (req, res) => {
   try {
+    const { class_id, section_id, status, search } = req.query;
     const isSuperAdmin = req.user.role_name === 'Super Admin';
-    const isTeacher    = req.user.role_name === 'Teacher';
-    const school_id    = isSuperAdmin ? req.query.school_id : req.user.school_id;
+    const schoolId     = isSuperAdmin ? req.query.school_id : req.user.school_id;
 
-    const { class_id, section_id, status, search, academic_year, page = 1, limit = 50 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
-    const params = [];
+    const conditions = [];
+    const params     = [];
+    let   idx        = 1;
 
-    let q = `SELECT ${SELECT_ALIASES}
-             FROM students st
-             LEFT JOIN classes  c   ON st.class_id   = c.id
-             LEFT JOIN sections sec ON st.section_id = sec.id
-             LEFT JOIN schools  s   ON st.school_id  = s.id
-             WHERE 1=1`;
+    if (schoolId) {
+      conditions.push(`st.school_id = $${idx++}`);
+      params.push(schoolId);
+    }
 
-    if (school_id) { params.push(school_id);    q += ` AND st.school_id   = $${params.length}`; }
-    if (class_id)  { params.push(class_id);     q += ` AND st.class_id    = $${params.length}`; }
-    if (section_id){ params.push(section_id);   q += ` AND st.section_id  = $${params.length}`; }
-    if (status)    { params.push(status);        q += ` AND st.status      = $${params.length}`; }
-    if (academic_year) { params.push(academic_year); q += ` AND st.academic_year = $${params.length}`; }
-
+    if (class_id)   { conditions.push(`st.class_id = $${idx++}`);   params.push(class_id); }
+    if (section_id) { conditions.push(`st.section_id = $${idx++}`); params.push(section_id); }
+    if (status)     { conditions.push(`st.status = $${idx++}`);      params.push(status); }
     if (search) {
+      conditions.push(
+        `(st.first_name ILIKE $${idx} OR st.last_name ILIKE $${idx} OR st.enrollment_no ILIKE $${idx})`
+      );
       params.push(`%${search}%`);
-      q += ` AND (st.first_name    ILIKE $${params.length}
-                OR st.last_name     ILIKE $${params.length}
-                OR st.enrollment_no ILIKE $${params.length}
-                OR st.sr_no         ILIKE $${params.length}
-                OR st.father_name   ILIKE $${params.length}
-                OR st.mobile        ILIKE $${params.length}
-                OR st.school_email  ILIKE $${params.length}
-                OR st.personal_email ILIKE $${params.length})`;
+      idx++;
     }
 
-    if (isTeacher) {
-      params.push(req.user.id);
-      q += ` AND sec.class_teacher_id = $${params.length}`;
-    }
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    const countRes = await query(`SELECT COUNT(*) FROM (${q}) AS sub`, params);
-    const total    = parseInt(countRes.rows[0].count, 10);
+    const result = await query(
+      `SELECT ${SELECT_ALIASES}
+       FROM students st
+       LEFT JOIN classes  c   ON st.class_id   = c.id
+       LEFT JOIN sections sec ON st.section_id = sec.id
+       LEFT JOIN schools  s   ON st.school_id  = s.id
+       ${whereClause}
+       ORDER BY st.sr_no ASC, st.id ASC`,
+      params
+    );
 
-    q += ` ORDER BY c.display_order ASC, sec.name ASC, st.first_name ASC`;
-    params.push(parseInt(limit));  q += ` LIMIT $${params.length}`;
-    params.push(offset);           q += ` OFFSET $${params.length}`;
-
-    const result = await query(q, params);
-    res.json({
-      success: true,
-      students: result.rows,
-      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / parseInt(limit)) },
-    });
+    res.json({ success: true, students: result.rows, total: result.rows.length });
   } catch (error) {
     console.error('getAllStudents error:', error);
     res.status(500).json({ success: false, message: 'Internal server error' });
@@ -190,26 +193,31 @@ const getAllStudents = async (req, res) => {
 
 const getStudent = async (req, res) => {
   try {
-    const { id } = req.params;
-    const result = await query(
-      `SELECT ${SELECT_ALIASES}
-       FROM students st
-       LEFT JOIN classes  c   ON st.class_id   = c.id
-       LEFT JOIN sections sec ON st.section_id = sec.id
-       LEFT JOIN schools  s   ON st.school_id  = s.id
-       WHERE st.id = $1`,
-      [id]
-    );
+    const { id }       = req.params;
+    const isSuperAdmin = req.user.role_name === 'Super Admin';
+    const schoolId     = req.user.school_id;
+
+    const sql = isSuperAdmin
+      ? `SELECT ${SELECT_ALIASES}
+         FROM students st
+         LEFT JOIN classes  c   ON st.class_id   = c.id
+         LEFT JOIN sections sec ON st.section_id = sec.id
+         LEFT JOIN schools  s   ON st.school_id  = s.id
+         WHERE st.id = $1`
+      : `SELECT ${SELECT_ALIASES}
+         FROM students st
+         LEFT JOIN classes  c   ON st.class_id   = c.id
+         LEFT JOIN sections sec ON st.section_id = sec.id
+         LEFT JOIN schools  s   ON st.school_id  = s.id
+         WHERE st.id = $1 AND st.school_id = $2`;
+
+    const result = await query(sql, isSuperAdmin ? [id] : [id, schoolId]);
+
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Student not found' });
     }
 
-    const docs = await query(
-      'SELECT * FROM student_documents WHERE student_id = $1 ORDER BY uploaded_at DESC',
-      [id]
-    );
-
-    res.json({ success: true, student: result.rows[0], documents: docs.rows });
+    res.json({ success: true, student: result.rows[0] });
   } catch (error) {
     console.error('getStudent error:', error);
     res.status(500).json({ success: false, message: 'Internal server error' });
@@ -218,44 +226,22 @@ const getStudent = async (req, res) => {
 
 const createStudent = async (req, res) => {
   try {
-    const isSuperAdmin = req.user.role_name === 'Super Admin';
-    const school_id = isSuperAdmin ? req.body.school_id : req.user.school_id;
+    const schoolId = req.user.role_name === 'Super Admin'
+      ? (req.body.school_id || req.user.school_id)
+      : req.user.school_id;
+    const body = req.body;
 
-    if (!school_id) {
-      return res.status(400).json({ success: false, message: 'School is required' });
-    }
+    const cols = ['school_id', 'class_id', 'section_id', 'enrollment_no'];
+    const vals = [schoolId, body.class_id || null, body.section_id || null, null];
 
-    const { class_id, section_id, academic_year, first_name } = req.body;
-
-    if (!first_name || !class_id || !section_id || !academic_year) {
-      return res.status(400).json({
-        success: false,
-        message: 'First name, class, section, and academic year are required',
-      });
-    }
-
-    const enrollment_no = await generateEnrollmentNo(school_id, academic_year);
-
-    // Build INSERT dynamically using FIELD_MAP
-    const cols = ['school_id', 'class_id', 'section_id', 'enrollment_no', 'academic_year', 'created_by'];
-    const vals = [school_id, parseInt(class_id), parseInt(section_id), enrollment_no, academic_year, req.user.id];
-
-    for (const [reqField, dbCol] of Object.entries(FIELD_MAP)) {
-      const v = req.body[reqField];
-      if (v !== undefined && v !== null && v !== '') {
-        // Avoid duplicating the required fields already added above
-        if (['class_id', 'section_id', 'academic_year', 'first_name'].includes(reqField)) continue;
+    for (const [frontKey, dbCol] of Object.entries(FIELD_MAP)) {
+      if (body[frontKey] !== undefined && !cols.includes(dbCol)) {
         cols.push(dbCol);
-        // Handle boolean fields explicitly
-        vals.push(typeof v === 'boolean' ? v : v);
+        vals.push(body[frontKey]);
       }
     }
 
-    // first_name is in FIELD_MAP but skipped above — add it now
-    if (!cols.includes('first_name')) {
-      cols.push('first_name');
-      vals.push(first_name.trim());
-    }
+    vals[3] = await generateEnrollmentNo(schoolId);
 
     const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
     const result = await query(
@@ -265,7 +251,7 @@ const createStudent = async (req, res) => {
 
     await query(
       `INSERT INTO activity_logs (user_id, action, module, new_data, school_id) VALUES ($1,$2,$3,$4,$5)`,
-      [req.user.id, 'CREATE_STUDENT', 'students', JSON.stringify({ id: result.rows[0].id, enrollment_no }), school_id]
+      [req.user.id, 'CREATE_STUDENT', 'students', JSON.stringify(result.rows[0]), schoolId]
     );
 
     res.status(201).json({ success: true, message: 'Student created successfully!', student: result.rows[0] });
@@ -277,39 +263,48 @@ const createStudent = async (req, res) => {
 
 const updateStudent = async (req, res) => {
   try {
-    const { id } = req.params;
+    const { id }   = req.params;
+    const schoolId = req.user.school_id;
+    const body     = req.body;
 
-    const existing = await query('SELECT * FROM students WHERE id = $1', [id]);
+    const existing = await query(
+      'SELECT * FROM students WHERE id = $1 AND school_id = $2',
+      [id, schoolId]
+    );
     if (existing.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Student not found' });
     }
 
-    const setClauses = [];
-    const params     = [];
+    const updates = [];
+    const vals    = [];
+    let   idx     = 1;
 
-    for (const [reqField, dbCol] of Object.entries(FIELD_MAP)) {
-      if (req.body[reqField] !== undefined) {
-        params.push(req.body[reqField]);
-        setClauses.push(`${dbCol} = $${params.length}`);
+    if (body.class_id   !== undefined) { updates.push(`class_id = $${idx++}`);   vals.push(body.class_id); }
+    if (body.section_id !== undefined) { updates.push(`section_id = $${idx++}`); vals.push(body.section_id); }
+
+    for (const [frontKey, dbCol] of Object.entries(FIELD_MAP)) {
+      if (body[frontKey] !== undefined) {
+        updates.push(`${dbCol} = $${idx++}`);
+        vals.push(body[frontKey]);
       }
     }
 
-    if (setClauses.length === 0) {
+    if (updates.length === 0) {
       return res.status(400).json({ success: false, message: 'No fields to update' });
     }
 
-    params.push(id);
+    vals.push(id);
     const result = await query(
-      `UPDATE students SET ${setClauses.join(', ')} WHERE id = $${params.length} RETURNING *`,
-      params
+      `UPDATE students SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
+      vals
     );
 
     await query(
       `INSERT INTO activity_logs (user_id, action, module, old_data, new_data, school_id) VALUES ($1,$2,$3,$4,$5,$6)`,
       [req.user.id, 'UPDATE_STUDENT', 'students',
-       JSON.stringify({ id: existing.rows[0].id }),
-       JSON.stringify({ id: result.rows[0].id }),
-       existing.rows[0].school_id]
+       JSON.stringify(existing.rows[0]),
+       JSON.stringify(result.rows[0]),
+       schoolId]
     );
 
     res.json({ success: true, message: 'Student updated successfully!', student: result.rows[0] });

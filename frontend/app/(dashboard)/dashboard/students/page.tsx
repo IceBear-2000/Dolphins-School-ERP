@@ -93,6 +93,7 @@ export default function StudentsPage() {
   const [students,   setStudents]   = useState<Student[]>([]);
   const [classes,    setClasses]    = useState<ClassItem[]>([]);
   const [sections,   setSections]   = useState<SectionItem[]>([]);
+  const [schools,    setSchools]    = useState<any[]>([]);
   const [loading,    setLoading]    = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
 
@@ -102,6 +103,7 @@ export default function StudentsPage() {
   const [filterSection, setFilterSection] = useState('');
   const [filterStatus,  setFilterStatus]  = useState('');
   const [filterYear,    setFilterYear]    = useState(getDefaultYear());
+  const [filterSchool,  setFilterSchool]  = useState('');
 
   // Pagination
   const [page,       setPage]       = useState(1);
@@ -120,19 +122,32 @@ export default function StudentsPage() {
   const searchTimer   = useRef<NodeJS.Timeout>();
   const filterMounted = useRef(false);
   const searchMounted = useRef(false);
+  const currentPage   = useRef(1);
 
   useEffect(() => {
     const u = getUser();
     setCurrentUser(u);
     fetchClasses();
+    if (u?.role === 'Super Admin') {
+      api.get('/schools').then(r => setSchools(r.data.schools || [])).catch(() => {});
+    }
     fetchStudents(1);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Refetch when tab regains focus (e.g. returning from TC page)
+  useEffect(() => {
+    const handler = () => {
+      if (document.visibilityState === 'visible') fetchStudents(currentPage.current);
+    };
+    document.addEventListener('visibilitychange', handler);
+    return () => document.removeEventListener('visibilitychange', handler);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Non-search filter changes — skip first render
   useEffect(() => {
     if (!filterMounted.current) { filterMounted.current = true; return; }
     fetchStudents(1);
-  }, [filterClass, filterSection, filterStatus, filterYear]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [filterClass, filterSection, filterStatus, filterYear, filterSchool]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Search with 500ms debounce — skip first render
   useEffect(() => {
@@ -166,12 +181,15 @@ export default function StudentsPage() {
       if (filterSection) params.section_id    = filterSection;
       if (filterStatus)  params.status        = filterStatus;
       if (filterYear)    params.academic_year = filterYear;
+      if (filterSchool)  params.school_id     = filterSchool;
 
-      const res  = await api.get('/students', { params });
-      const list: Student[] = res.data.students;
+      const res   = await api.get('/students', { params });
+      const list: Student[] = res.data?.students || [];
+      const total = res.data?.total ?? list.length;
       setStudents(list);
-      setPagination(res.data.pagination);
+      setPagination({ total, pages: Math.max(1, Math.ceil(total / LIMIT)) });
       setPage(p);
+      currentPage.current = p;
 
       setStatsActive(list.filter(s => s.status === 'active').length);
       setStatsBoys(list.filter(s => s.gender?.toLowerCase() === 'male').length);
@@ -195,8 +213,14 @@ export default function StudentsPage() {
     setStatusDropdown(null);
     try {
       await api.patch(`/students/${studentId}/status`, { status: newStatus });
-      toast.success('Status updated!');
-      fetchStudents(page);
+      toast.success(`Status updated to ${STATUS_MAP[newStatus]?.label}`);
+      // Update local state immediately — no full reload needed
+      setStudents(prev => prev.map(s => s.id === studentId ? { ...s, status: newStatus } : s));
+      // Recalculate active count
+      setStatsActive(prev =>
+        newStatus === 'active' ? prev + 1 :
+        students.find(s => s.id === studentId)?.status === 'active' ? prev - 1 : prev
+      );
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to update status');
     } finally {
@@ -210,11 +234,12 @@ export default function StudentsPage() {
     setFilterSection('');
     setFilterStatus('');
     setFilterYear(getDefaultYear());
+    setFilterSchool('');
     setSections([]);
   };
 
   const canManage = currentUser?.role === 'Super Admin' || currentUser?.role === 'Branch Admin';
-  const hasFilters = !!(search || filterClass || filterSection || filterStatus || filterYear !== getDefaultYear());
+  const hasFilters = !!(search || filterClass || filterSection || filterStatus || filterYear !== getDefaultYear() || filterSchool);
 
   return (
     <div className="space-y-5">
@@ -294,6 +319,20 @@ export default function StudentsPage() {
               className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
+
+          {/* School — Super Admin only */}
+          {currentUser?.role === 'Super Admin' && (
+            <select
+              value={filterSchool}
+              onChange={e => setFilterSchool(e.target.value)}
+              className="px-3 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-700 dark:text-gray-200 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">All Schools</option>
+              {schools.map(s => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          )}
 
           {/* Class */}
           <select

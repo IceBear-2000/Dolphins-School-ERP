@@ -338,7 +338,7 @@ export default function IDCardsPage() {
   const [search,   setSearch]   = useState('');
   const [classId,  setClassId]  = useState('');
   const [sectionId,setSectionId]= useState('');
-  const [year,     setYear]     = useState(getDefaultYear());
+  const [year,     setYear]     = useState('');
   const [page,     setPage]     = useState(1);
   const PER_PAGE = 24;
 
@@ -414,10 +414,10 @@ export default function IDCardsPage() {
     setPage(p);
     setSelectedIds(new Set());
     try {
-      const params: Record<string, any> = { page: p, limit: PER_PAGE, status: 'active' };
-      if (search)    params.search       = search;
-      if (classId)   params.class_id    = classId;
-      if (sectionId) params.section_id  = sectionId;
+      const params: Record<string, any> = { page: p, limit: PER_PAGE };
+      if (search)    params.search        = search;
+      if (classId)   params.class_id      = classId;
+      if (sectionId) params.section_id    = sectionId;
       if (year)      params.academic_year = year;
       const res = await api.get('/students', { params });
       setStudents(res.data.students ?? []);
@@ -768,6 +768,7 @@ export default function IDCardsPage() {
             onChange={e => setYear(e.target.value)}
             className="px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
+            <option value="">All Years</option>
             {ACADEMIC_YEARS.map(y => <option key={y} value={y}>{y}</option>)}
           </select>
 
