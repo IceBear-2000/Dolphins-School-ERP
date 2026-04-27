@@ -32,6 +32,7 @@ import {
   Scroll,
   CreditCard,
   TrendingUp,
+  CalendarCheck,
 } from 'lucide-react';
 import SearchModal from './components/SearchModal';
 
@@ -346,10 +347,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 dark:text-gray-500 transition-transform duration-200 ${studentOpen ? '' : '-rotate-90'}`} />
               </button>
 
-              <div className={`overflow-hidden transition-all duration-200 ${studentOpen ? 'max-h-72 opacity-100' : 'max-h-0 opacity-0'}`}>
+              <div className={`overflow-hidden transition-all duration-200 ${studentOpen ? 'max-h-80 opacity-100' : 'max-h-0 opacity-0'}`}>
                 <div className="mt-0.5 space-y-0.5">
                   {canManage      && <NavLink href="/dashboard/classes"    icon={BookOpen}      label="Classes & Sections"   indent="pl-6" />}
                   {canStudentMenu && <NavLink href="/dashboard/students"   icon={UserCheck}     label="Students"             indent="pl-6" />}
+                  {canStudentMenu && <NavLink href="/dashboard/attendance" icon={CalendarCheck} label="Attendance"           indent="pl-6" />}
                   {canManage      && <NavLink href="/dashboard/admissions" icon={ClipboardList} label="Admissions"           indent="pl-6" />}
                   {canManage      && <NavLink href="/dashboard/tc"         icon={Scroll}        label="Transfer Certificate" indent="pl-6" />}
                   {canManage      && <NavLink href="/dashboard/id-cards"   icon={CreditCard}    label="ID Cards"             indent="pl-6" />}

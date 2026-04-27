@@ -20,6 +20,7 @@ const classRoutes    = require('./src/routes/classRoutes');
 const studentRoutes  = require('./src/routes/studentRoutes');
 const tcRoutes         = require('./src/routes/tcRoutes');
 const promotionRoutes  = require('./src/routes/promotionRoutes');
+const attendanceRoutes = require('./src/routes/attendanceRoutes');
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -32,6 +33,7 @@ app.use('/api/classes', classRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/tc', tcRoutes);
 app.use('/api/promotions', promotionRoutes);
+app.use('/api/attendance', attendanceRoutes);
 app.get('/', (req, res) => {
   res.json({
     message: 'School ERP API is running!',
