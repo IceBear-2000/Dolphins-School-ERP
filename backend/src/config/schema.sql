@@ -227,3 +227,76 @@ CREATE TABLE IF NOT EXISTS student_documents (
   document_url TEXT,
   uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Missing columns on students (added after initial schema)
+ALTER TABLE students ADD COLUMN IF NOT EXISTS sr_no VARCHAR(50);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS roll_no VARCHAR(20);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS is_pre_registered BOOLEAN DEFAULT false;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS pre_registration_no VARCHAR(50);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS belongs_to VARCHAR(50);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS mark_of_identification TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS is_handicapped BOOLEAN DEFAULT false;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS student_aadhar_no VARCHAR(20);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS student_aadhar_front TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS student_aadhar_back TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS birth_certificate_no VARCHAR(50);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS birth_certificate TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS pan_no VARCHAR(20);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS school_email VARCHAR(255);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS personal_email VARCHAR(255);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS student_remarks TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS place_of_birth VARCHAR(100);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS father_occupation_details TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS father_aadhar_no VARCHAR(20);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS father_aadhar_front TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS father_aadhar_back TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS mother_occupation_details TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS mother_aadhar_no VARCHAR(20);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS mother_aadhar_front TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS mother_aadhar_back TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS guardian_address TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS guardian_photo TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS last_tc TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS admission_form TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS affidavit TEXT;
+
+-- ─── Module 3: Attendance ─────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS attendance (
+  id         SERIAL PRIMARY KEY,
+  school_id  INTEGER REFERENCES schools(id),
+  class_id   INTEGER REFERENCES classes(id),
+  section_id INTEGER REFERENCES sections(id),
+  student_id INTEGER REFERENCES students(id) ON DELETE CASCADE,
+  date       DATE        NOT NULL,
+  status     VARCHAR(20) NOT NULL DEFAULT 'present',
+  remarks    TEXT,
+  marked_by  INTEGER REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(student_id, date)
+);
+
+CREATE TABLE IF NOT EXISTS leaves (
+  id          SERIAL PRIMARY KEY,
+  school_id   INTEGER REFERENCES schools(id),
+  student_id  INTEGER REFERENCES students(id) ON DELETE CASCADE,
+  from_date   DATE NOT NULL,
+  to_date     DATE NOT NULL,
+  reason      TEXT,
+  status      VARCHAR(20) DEFAULT 'pending',
+  approved_by INTEGER REFERENCES users(id),
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS holidays (
+  id            SERIAL PRIMARY KEY,
+  school_id     INTEGER REFERENCES schools(id),
+  date          DATE NOT NULL,
+  name          VARCHAR(255) NOT NULL,
+  type          VARCHAR(50) DEFAULT 'holiday',
+  academic_year VARCHAR(20),
+  created_by    INTEGER REFERENCES users(id),
+  created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(school_id, date)
+);

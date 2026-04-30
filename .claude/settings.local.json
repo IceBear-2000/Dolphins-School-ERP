@@ -10,7 +10,12 @@
       "Bash(echo \"EXIT:$?\")",
       "Bash(curl -s --max-time 3 http://localhost:5000/health)",
       "Bash(node server.js)",
-      "Bash(curl *)"
+      "Bash(curl *)",
+      "Bash(node -e ' *)",
+      "Bash(npm start *)",
+      "Bash(findstr :5000)",
+      "Bash(taskkill /F /IM node.exe)",
+      "PowerShell(Stop-Process *)"
     ]
   }
 }

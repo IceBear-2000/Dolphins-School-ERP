@@ -106,17 +106,21 @@ const getAttendance = async (req, res) => {
 const getStudentAttendance = async (req, res) => {
   try {
     const { id } = req.params;
-    const { from_date, to_date, month, year } = req.query;
+    const { from_date, to_date, month, year, view, academic_year } = req.query;
 
     const conditions = ['a.student_id = $1'];
     const params     = [id];
     let   idx        = 2;
 
-    if (from_date && to_date) {
+    if (view === 'full' && academic_year) {
+      const sy = parseInt(academic_year.split('-')[0]);
+      params.push(sy);
+      conditions.push(`EXTRACT(YEAR FROM a.date) = $${idx++}`);
+    } else if (from_date && to_date) {
       params.push(from_date, to_date);
       conditions.push(`a.date BETWEEN $${idx++} AND $${idx++}`);
     } else if (month && year) {
-      params.push(year, month);
+      params.push(parseInt(year), parseInt(month));
       conditions.push(`EXTRACT(YEAR FROM a.date) = $${idx++}`);
       conditions.push(`EXTRACT(MONTH FROM a.date) = $${idx++}`);
     }
@@ -148,44 +152,76 @@ const getStudentAttendance = async (req, res) => {
   }
 };
 
-// Get monthly attendance summary for a class
+// Get attendance summary for a class (monthly or full session)
 const getAttendanceSummary = async (req, res) => {
   try {
-    const { class_id, section_id, month, year, school_id } = req.query;
+    const { class_id, section_id, month, year, academic_year, school_id } = req.query;
     const isSuperAdmin = req.user.role_name === 'Super Admin';
     const assignedSchoolId = isSuperAdmin ? school_id : req.user.school_id;
 
-    const conditions = ['st.class_id = $1', 'st.school_id = $2', 'st.status = \'active\''];
-    const params     = [class_id, assignedSchoolId, month, year];
+    if (!class_id) {
+      return res.status(400).json({ success: false, message: 'Class is required' });
+    }
 
-    if (section_id) conditions.push(`st.section_id = $5`);
+    let attendanceJoin = '';
+    let params = [class_id, assignedSchoolId];
+    let idx = 3;
+
+    if (month && year && month !== 'all') {
+      // Monthly view
+      attendanceJoin = `LEFT JOIN attendance a ON a.student_id = st.id
+        AND EXTRACT(MONTH FROM a.date) = $${idx++}
+        AND EXTRACT(YEAR FROM a.date) = $${idx++}`;
+      params.push(parseInt(month), parseInt(year));
+    } else if (year && year !== 'all') {
+      // Full year view
+      attendanceJoin = `LEFT JOIN attendance a ON a.student_id = st.id
+        AND EXTRACT(YEAR FROM a.date) = $${idx++}`;
+      params.push(parseInt(year));
+    } else {
+      // All time
+      attendanceJoin = `LEFT JOIN attendance a ON a.student_id = st.id`;
+    }
+
+    let sectionFilter = '';
+    if (section_id) {
+      sectionFilter = `AND st.section_id = $${idx++}`;
+      params.push(section_id);
+    }
 
     const result = await query(
       `SELECT
          st.id, st.first_name, st.last_name, st.enrollment_no, st.roll_no,
-         COUNT(a.id)                                                    AS total_days,
-         COUNT(CASE WHEN a.status = 'present' THEN 1 END)              AS present_days,
-         COUNT(CASE WHEN a.status = 'absent'  THEN 1 END)              AS absent_days,
-         COUNT(CASE WHEN a.status = 'late'    THEN 1 END)              AS late_days,
-         COUNT(CASE WHEN a.status = 'leave'   THEN 1 END)              AS leave_days,
-         ROUND(
-           COUNT(CASE WHEN a.status IN ('present','late') THEN 1 END)::numeric /
-           NULLIF(COUNT(a.id), 0) * 100, 1
-         ) AS percentage
+         sec.name AS section_name,
+         COUNT(a.id) AS total_days,
+         COUNT(CASE WHEN a.status = 'present' THEN 1 END) AS present_days,
+         COUNT(CASE WHEN a.status = 'absent'  THEN 1 END) AS absent_days,
+         COUNT(CASE WHEN a.status = 'late'    THEN 1 END) AS late_days,
+         COUNT(CASE WHEN a.status = 'leave'   THEN 1 END) AS leave_days,
+         CASE
+           WHEN COUNT(a.id) > 0 THEN
+             ROUND(
+               COUNT(CASE WHEN a.status IN ('present','late') THEN 1 END)::numeric /
+               COUNT(a.id) * 100, 1
+             )
+           ELSE 0
+         END AS percentage
        FROM students st
-       LEFT JOIN attendance a ON a.student_id = st.id
-         AND EXTRACT(MONTH FROM a.date) = $3
-         AND EXTRACT(YEAR  FROM a.date) = $4
-       WHERE ${conditions.join(' AND ')}
-       GROUP BY st.id, st.first_name, st.last_name, st.enrollment_no, st.roll_no
+       ${attendanceJoin}
+       LEFT JOIN sections sec ON st.section_id = sec.id
+       WHERE st.class_id = $1
+         AND st.school_id = $2
+         AND st.status = 'active'
+         ${sectionFilter}
+       GROUP BY st.id, st.first_name, st.last_name, st.enrollment_no, st.roll_no, sec.name
        ORDER BY st.first_name ASC`,
-      section_id ? [...params, section_id] : params
+      params
     );
 
     res.json({ success: true, summary: result.rows });
   } catch (error) {
-    console.error('getAttendanceSummary error:', error);
-    res.status(500).json({ success: false, message: 'Internal server error' });
+    console.error('getAttendanceSummary error:', error.message, error.detail || '', error.hint || '');
+    res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 };
 
@@ -285,8 +321,98 @@ const getLeaves = async (req, res) => {
   }
 };
 
+// ─── Holiday management ───────────────────────────────────────────────────────
+
+const getHolidays = async (req, res) => {
+  try {
+    const { academic_year, school_id } = req.query;
+    const isSuperAdmin = req.user.role_name === 'Super Admin';
+    const assignedSchoolId = isSuperAdmin ? school_id : req.user.school_id;
+
+    const conditions = ['school_id = $1'];
+    const params     = [assignedSchoolId];
+
+    if (academic_year) {
+      params.push(academic_year);
+      conditions.push(`academic_year = $${params.length}`);
+    }
+
+    const result = await query(
+      `SELECT * FROM holidays WHERE ${conditions.join(' AND ')} ORDER BY date ASC`,
+      params
+    );
+
+    res.json({ success: true, holidays: result.rows });
+  } catch (error) {
+    console.error('getHolidays error:', error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+};
+
+const addHoliday = async (req, res) => {
+  try {
+    const { date, name, type, academic_year, school_id } = req.body;
+    const isSuperAdmin = req.user.role_name === 'Super Admin';
+    const assignedSchoolId = isSuperAdmin ? school_id : req.user.school_id;
+
+    if (!date || !name) {
+      return res.status(400).json({ success: false, message: 'Date and name are required' });
+    }
+
+    const result = await query(
+      `INSERT INTO holidays (school_id, date, name, type, academic_year, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       ON CONFLICT (school_id, date) DO UPDATE SET name = $3, type = $4
+       RETURNING *`,
+      [assignedSchoolId, date, name, type || 'holiday', academic_year, req.user.id]
+    );
+
+    res.status(201).json({ success: true, message: 'Holiday added!', holiday: result.rows[0] });
+  } catch (error) {
+    console.error('addHoliday error:', error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+};
+
+const addBulkHolidays = async (req, res) => {
+  try {
+    const { holidays, school_id, academic_year } = req.body;
+    const isSuperAdmin = req.user.role_name === 'Super Admin';
+    const assignedSchoolId = isSuperAdmin ? school_id : req.user.school_id;
+
+    let added = 0;
+    for (const holiday of holidays) {
+      await query(
+        `INSERT INTO holidays (school_id, date, name, type, academic_year, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (school_id, date) DO UPDATE SET name = $3, type = $4`,
+        [assignedSchoolId, holiday.date, holiday.name,
+         holiday.type || 'holiday', academic_year, req.user.id]
+      );
+      added++;
+    }
+
+    res.json({ success: true, message: `${added} holidays added!`, added });
+  } catch (error) {
+    console.error('addBulkHolidays error:', error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+};
+
+const deleteHoliday = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await query('DELETE FROM holidays WHERE id = $1', [id]);
+    res.json({ success: true, message: 'Holiday deleted!' });
+  } catch (error) {
+    console.error('deleteHoliday error:', error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+};
+
 module.exports = {
   markAttendance, getAttendance, getStudentAttendance,
   getAttendanceSummary, updateAttendance,
   applyLeave, approveLeave, getLeaves,
+  getHolidays, addHoliday, addBulkHolidays, deleteHoliday,
 };
