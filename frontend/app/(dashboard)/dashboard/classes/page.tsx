@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import api from '@/lib/api';
 import { getUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import {
   Plus, Pencil, Trash2, ChevronDown, ChevronRight,
   Users, BookOpen, X, Loader2, AlertCircle,
@@ -336,6 +337,10 @@ export default function ClassesPage() {
     fetchAll();
   };
 
+  const canCreate = can('classes', 'create');
+  const canEdit   = can('classes', 'edit');
+  const canDelete = can('classes', 'delete');
+
   const classSections = (classId: number) =>
     sections.filter(s => s.class_id === classId);
 
@@ -352,21 +357,25 @@ export default function ClassesPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => { setShowQS(true); setQsDone(false); setQsProgress({ step: 0, total: QS_CLASSES.length, label: '' }); }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-amber-800 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50 transition-all"
-          >
-            <Zap className="h-4 w-4" />
-            Quick Setup
-          </button>
-          <button
-            onClick={openCreateClass}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90"
-            style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-          >
-            <Plus className="h-4 w-4" />
-            Add Class
-          </button>
+          {canCreate && (
+            <>
+              <button
+                onClick={() => { setShowQS(true); setQsDone(false); setQsProgress({ step: 0, total: QS_CLASSES.length, label: '' }); }}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-amber-800 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50 transition-all"
+              >
+                <Zap className="h-4 w-4" />
+                Quick Setup
+              </button>
+              <button
+                onClick={openCreateClass}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90"
+                style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
+              >
+                <Plus className="h-4 w-4" />
+                Add Class
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -436,25 +445,31 @@ export default function ClassesPage() {
 
                   {/* Actions */}
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => openCreateSection(cls.id)}
-                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-colors"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Add Section
-                    </button>
-                    <button
-                      onClick={() => openEditClass(cls)}
-                      className="p-1.5 rounded-lg text-indigo-400 hover:bg-indigo-50 transition-colors"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteClass(cls)}
-                      className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 transition-colors"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    {canCreate && (
+                      <button
+                        onClick={() => openCreateSection(cls.id)}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-colors"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Section
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button
+                        onClick={() => openEditClass(cls)}
+                        className="p-1.5 rounded-lg text-indigo-400 hover:bg-indigo-50 transition-colors"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        onClick={() => handleDeleteClass(cls)}
+                        className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 transition-colors"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -464,12 +479,14 @@ export default function ClassesPage() {
                     {clsSections.length === 0 ? (
                       <div className="px-5 py-4 text-center">
                         <p className="text-sm text-gray-400">No sections yet</p>
-                        <button
-                          onClick={() => openCreateSection(cls.id)}
-                          className="mt-2 text-xs text-indigo-600 hover:text-indigo-800"
-                        >
-                          Add first section
-                        </button>
+                        {canCreate && (
+                          <button
+                            onClick={() => openCreateSection(cls.id)}
+                            className="mt-2 text-xs text-indigo-600 hover:text-indigo-800"
+                          >
+                            Add first section
+                          </button>
+                        )}
                       </div>
                     ) : (
                       clsSections.map(section => (
@@ -506,18 +523,22 @@ export default function ClassesPage() {
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => openEditSection(section)}
-                              className="p-1.5 rounded-lg text-indigo-400 hover:bg-indigo-50 transition-colors"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteSection(section)}
-                              className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 transition-colors"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            {canEdit && (
+                              <button
+                                onClick={() => openEditSection(section)}
+                                className="p-1.5 rounded-lg text-indigo-400 hover:bg-indigo-50 transition-colors"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button
+                                onClick={() => handleDeleteSection(section)}
+                                className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 transition-colors"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))

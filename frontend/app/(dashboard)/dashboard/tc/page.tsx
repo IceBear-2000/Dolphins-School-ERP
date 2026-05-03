@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import api from '@/lib/api';
+import { can } from '@/lib/permissions';
 import {
   Plus, Search, X, Loader2, Eye, Printer,
   ChevronLeft, ChevronRight, Scroll,
@@ -312,6 +313,8 @@ export default function TCPage() {
   const feesCleared     = tcs.filter(t => t.fees_cleared).length;
   const feesPending     = tcs.filter(t => !t.fees_cleared).length;
 
+  const canCreate       = can('tc', 'create');
+
   // ── client-side filter + paginate ─────────────────────────────────────────
 
   const filtered = tcs.filter(tc => {
@@ -335,14 +338,16 @@ export default function TCPage() {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Transfer Certificates</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Issue and manage student TCs</p>
         </div>
-        <button
-          onClick={() => { resetForm(); setShowIssue(true); }}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-95"
-          style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-        >
-          <Plus className="h-4 w-4" />
-          Issue TC
-        </button>
+        {canCreate && (
+          <button
+            onClick={() => { resetForm(); setShowIssue(true); }}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-95"
+            style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
+          >
+            <Plus className="h-4 w-4" />
+            Issue TC
+          </button>
+        )}
       </div>
 
       {/* Stats */}

@@ -25,7 +25,11 @@ const getAllTCs = async (req, res) => {
     }
 
     const result = await query(
-      `SELECT tc.*,
+      `SELECT tc.id, tc.student_id, tc.school_id, tc.tc_no, 
+        TO_CHAR(tc.issue_date, 'YYYY-MM-DD') as issue_date,
+        tc.reason, tc.last_class, tc.last_section, tc.academic_year,
+        tc.fees_cleared, tc.conduct, tc.remarks, tc.issued_by,
+        tc.created_at,
         st.first_name, st.last_name, st.enrollment_no, st.photo,
         st.father_name, st.father_mobile,
         u.name as issued_by_name,
@@ -93,15 +97,17 @@ const issueTC = async (req, res) => {
       }
     }
 
+    const dateOnly = typeof issue_date === 'string' ? issue_date.split('T')[0] : issue_date;
+
     // Insert TC
     const result = await query(
       `INSERT INTO transfer_certificates
         (student_id, school_id, tc_no, issue_date, reason,
          last_class, last_section, academic_year, fees_cleared, conduct, remarks, issued_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       VALUES ($1,$2,$3,$4::date,$5,$6,$7,$8,$9,$10,$11,$12)
        RETURNING *`,
       [
-        student_id, student.school_id, tcNo, issue_date, reason,
+        student_id, student.school_id, tcNo, dateOnly, reason,
         student.class_name, student.section_name,
         academic_year || student.academic_year,
         fees_cleared || false, conduct || 'Good', remarks, req.user.id
@@ -112,13 +118,13 @@ const issueTC = async (req, res) => {
     await query(
       `UPDATE students SET
         status = 'transferred',
-        tc_issued_date = $1,
+        tc_issued_date = $1::date,
         tc_issued_no = $2,
         tc_reason = $3,
         tc_fees_cleared = $4,
         updated_at = CURRENT_TIMESTAMP
        WHERE id = $5`,
-      [issue_date, tcNo, reason, fees_cleared, student_id]
+      [dateOnly, tcNo, reason, fees_cleared, student_id]
     );
 
     // Activity log
@@ -144,9 +150,14 @@ const getTC = async (req, res) => {
   try {
     const { id } = req.params;
     const result = await query(
-      `SELECT tc.*,
+      `SELECT tc.id, tc.student_id, tc.school_id, tc.tc_no,
+        TO_CHAR(tc.issue_date, 'YYYY-MM-DD') as issue_date,
+        tc.reason, tc.last_class, tc.last_section, tc.academic_year,
+        tc.fees_cleared, tc.conduct, tc.remarks, tc.issued_by,
+        tc.created_at,
         st.first_name, st.last_name, st.enrollment_no, st.photo,
-        st.dob, st.gender, st.father_name, st.mother_name,
+        TO_CHAR(st.dob, 'YYYY-MM-DD') as dob,
+        st.gender, st.father_name, st.mother_name,
         st.father_mobile, st.category, st.religion, st.aadhar_no,
         u.name as issued_by_name,
         s.name as school_name, s.address as school_address,

@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import { getUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import {
   Plus, Search, Upload, X, Loader2,
   ChevronLeft, ChevronRight, ChevronDown,
@@ -238,7 +239,8 @@ export default function StudentsPage() {
     setSections([]);
   };
 
-  const canManage = currentUser?.role === 'Super Admin' || currentUser?.role === 'Branch Admin';
+  const canCreate = can('students', 'create');
+  const canEdit   = can('students', 'edit');
   const hasFilters = !!(search || filterClass || filterSection || filterStatus || filterYear !== getDefaultYear() || filterSchool);
 
   return (
@@ -258,8 +260,8 @@ export default function StudentsPage() {
             {pagination.total} student{pagination.total !== 1 ? 's' : ''}
           </p>
         </div>
-        {canManage && (
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          {canEdit && (
             <button
               disabled
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-gray-400 bg-gray-100 dark:bg-gray-800 dark:text-gray-500 cursor-not-allowed opacity-60"
@@ -267,6 +269,8 @@ export default function StudentsPage() {
               <Upload className="h-4 w-4" />
               Import
             </button>
+          )}
+          {canCreate && (
             <button
               onClick={() => router.push('/dashboard/students/new')}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90"
@@ -275,8 +279,8 @@ export default function StudentsPage() {
               <Plus className="h-4 w-4" />
               Add Student
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* ── Stats row ───────────────────────────────────────────────────────── */}
@@ -406,7 +410,7 @@ export default function StudentsPage() {
           <div className="flex flex-col items-center justify-center py-20">
             <GraduationCap className="h-12 w-12 text-gray-300 dark:text-gray-600 mb-3" />
             <p className="text-gray-500 dark:text-gray-400 text-sm">No students found</p>
-            {canManage && !hasFilters && (
+            {canCreate && !hasFilters && (
               <button
                 onClick={() => router.push('/dashboard/students/new')}
                 className="mt-4 text-sm text-indigo-600 hover:text-indigo-800"
@@ -531,7 +535,7 @@ export default function StudentsPage() {
                             <Eye className="h-4 w-4" />
                           </button>
 
-                          {canManage && (
+                          {canEdit && (
                             <>
                               <button
                                 onClick={() => router.push(`/dashboard/students/${student.id}/edit`)}

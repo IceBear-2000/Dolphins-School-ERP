@@ -3,6 +3,8 @@
 import { useEffect, useState, useRef } from 'react';
 import api from '@/lib/api';
 import { getUser } from '@/lib/auth';
+import { can, fetchAndCachePermissions } from '@/lib/permissions';
+import { useRouter } from 'next/navigation';
 import {
   Plus, Search, UserCheck, UserX, Trash2,
   CheckCircle, XCircle, Loader2, AlertCircle,
@@ -46,6 +48,7 @@ interface Credentials {
 }
 
 export default function UsersPage() {
+  const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
@@ -78,8 +81,25 @@ export default function UsersPage() {
   const [editPhotoPreview, setEditPhotoPreview] = useState('');
 
   useEffect(() => {
-    setCurrentUser(getUser());
-    fetchAll();
+    const checkAccess = async () => {
+      const user = getUser();
+      if (!user) return;
+      if (user.role !== 'Super Admin' && user.role !== 'Branch Admin') {
+        router.push('/dashboard');
+        return;
+      }
+      // For Branch Admin, check if they have users view permission
+      if (user.role === 'Branch Admin') {
+        await fetchAndCachePermissions();
+        if (!can('users', 'view')) {
+          router.push('/dashboard');
+          return;
+        }
+      }
+      setCurrentUser(user);
+      fetchAll();
+    };
+    checkAccess();
   }, []);
 
   const fetchAll = async () => {
@@ -284,6 +304,10 @@ export default function UsersPage() {
     return 0;
   });
 
+  const filteredRoles = currentUser?.role === 'Branch Admin' 
+    ? roles.filter(r => r.name !== 'Super Admin' && r.name !== 'Branch Admin')
+    : roles;
+
   const filtered = sortedUsers.filter(u => {
     const matchSearch =
       u.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -324,14 +348,16 @@ export default function UsersPage() {
               Delete Requests
             </button>
           )}
-          <button
-            onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90"
-            style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-          >
-            <Plus className="h-4 w-4" />
-            Add User
-          </button>
+          {(currentUser?.role === 'Super Admin' || can('users', 'create')) && (
+            <button
+              onClick={() => setShowModal(true)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90"
+              style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
+            >
+              <Plus className="h-4 w-4" />
+              Add User
+            </button>
+          )}
         </div>
       </div>
 
@@ -495,30 +521,45 @@ export default function UsersPage() {
                         <div className="flex items-center justify-end gap-2">
                           {!isSuperAdmin && (
                             <>
-                              <button
-                                onClick={() => handleEditOpen(user)}
-                                className="p-1.5 rounded-lg text-indigo-500 hover:bg-indigo-50 transition-colors"
-                                title="Edit user"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </button>
-                              {user.status === 'active' && (
+                              {(isSuperAdmin || can('users', 'edit')) && (
                                 <button
-                                  onClick={() => handleSuspend(user.id)}
-                                  className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-50 transition-colors"
-                                  title="Suspend user"
+                                  onClick={() => handleEditOpen(user)}
+                                  className="p-1.5 rounded-lg text-indigo-500 hover:bg-indigo-50 transition-colors"
+                                  title="Edit user"
                                 >
-                                  <UserX className="h-4 w-4" />
+                                  <Pencil className="h-4 w-4" />
                                 </button>
                               )}
-                              {user.status === 'suspended' && (
-                                <button
-                                  onClick={() => handleActivate(user.id)}
-                                  className="p-1.5 rounded-lg text-green-500 hover:bg-green-50 transition-colors"
-                                  title="Activate user"
-                                >
-                                  <UserCheck className="h-4 w-4" />
-                                </button>
+                              {(isSuperAdmin || can('users', 'delete')) && (
+                                <>
+                                  {user.status === 'active' && (
+                                    <button
+                                      onClick={() => handleSuspend(user.id)}
+                                      className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-50 transition-colors"
+                                      title="Suspend user"
+                                    >
+                                      <UserX className="h-4 w-4" />
+                                    </button>
+                                  )}
+                                  {user.status === 'suspended' && (
+                                    <button
+                                      onClick={() => handleActivate(user.id)}
+                                      className="p-1.5 rounded-lg text-green-500 hover:bg-green-50 transition-colors"
+                                      title="Activate user"
+                                    >
+                                      <UserCheck className="h-4 w-4" />
+                                    </button>
+                                  )}
+                                  {!user.delete_requested && (
+                                    <button
+                                      onClick={() => handleDeleteRequest(user.id)}
+                                      className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 transition-colors"
+                                      title="Request delete"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </button>
+                                  )}
+                                </>
                               )}
                               {user.locked_until && new Date(user.locked_until) > new Date() && (
                                 <button
@@ -527,15 +568,6 @@ export default function UsersPage() {
                                   title="Unlock account"
                                 >
                                   <LockOpen className="h-4 w-4" />
-                                </button>
-                              )}
-                              {!user.delete_requested && (
-                                <button
-                                  onClick={() => handleDeleteRequest(user.id)}
-                                  className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 transition-colors"
-                                  title="Request delete"
-                                >
-                                  <Trash2 className="h-4 w-4" />
                                 </button>
                               )}
                             </>
@@ -629,7 +661,7 @@ export default function UsersPage() {
                   className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   <option value="">Select role</option>
-                  {roles.map(r => (
+                  {filteredRoles.map(r => (
                     <option key={r.id} value={r.id}>{r.name}</option>
                   ))}
                 </select>
@@ -748,7 +780,7 @@ export default function UsersPage() {
                   className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   <option value="">Select role</option>
-                  {roles.map(r => (
+                  {filteredRoles.map(r => (
                     <option key={r.id} value={r.id}>{r.name}</option>
                   ))}
                 </select>

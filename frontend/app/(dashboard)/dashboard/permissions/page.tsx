@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import api from '@/lib/api';
 import { getUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
+import { useRouter } from 'next/navigation';
 import {
-  Search, Key, Shield, User, Clock,
-  Plus, X, Loader2, AlertCircle, Trash2
+  Search, Shield, Loader2, AlertCircle,
+  CheckCircle2, XCircle, Info, Save, RotateCcw,
+  Check
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -23,25 +26,35 @@ interface UserItem {
   school_name: string;
 }
 
+const MODULE_ORDER = [
+  'dashboard', 'schools', 'school_settings', 'activity_logs',
+  'classes', 'students', 'admissions', 'attendance', 'holidays',
+  'tc', 'id_cards', 'promotions', 'users', 'roles', 'permissions'
+];
+
+const ACTIONS = ['view', 'create', 'edit', 'delete', 'print', 'issue'];
+
 export default function PermissionsPage() {
+  const router = useRouter();
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [showGrantModal, setShowGrantModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
   const [userPermissions, setUserPermissions] = useState<any>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
-  const [form, setForm] = useState({
-    user_id: '',
-    permission_id: '',
-    valid_till: '',
-    reason: ''
-  });
+  
+  // Local state for the matrix
+  const [localPermIds, setLocalPermIds] = useState<Set<number>>(new Set());
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setCurrentUser(getUser());
+    const user = getUser();
+    if (user?.role !== 'Super Admin' && !can('permissions', 'view')) {
+      router.push('/dashboard');
+      return;
+    }
+    setCurrentUser(user);
     fetchAll();
   }, []);
 
@@ -64,6 +77,12 @@ export default function PermissionsPage() {
     try {
       const res = await api.get(`/permissions/user/${userId}`);
       setUserPermissions(res.data);
+      
+      // Initialize local state with all IDs user has
+      const ids = new Set<number>();
+      res.data.role_permissions?.forEach((p: any) => ids.add(p.id));
+      res.data.custom_permissions?.forEach((p: any) => ids.add(p.id));
+      setLocalPermIds(ids);
     } catch {
       toast.error('Failed to fetch user permissions');
     }
@@ -74,96 +93,127 @@ export default function PermissionsPage() {
     await fetchUserPermissions(user.id);
   };
 
-  const handleGrant = async (e: React.SyntheticEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
+  const handleToggleLocal = (permId: number) => {
+    if (!selectedUser) return;
+    
+    // Check if it's role based - if so, don't allow toggle (unless we implement deny)
+    const isRoleBased = userPermissions?.role_permissions?.some((rp: any) => rp.id === permId);
+    if (isRoleBased) {
+      toast.error('Role permissions cannot be removed. Update the role instead.');
+      return;
+    }
+
+    setLocalPermIds(prev => {
+      const next = new Set(prev);
+      if (next.has(permId)) next.delete(permId);
+      else next.add(permId);
+      return next;
+    });
+  };
+
+  const handleSaveAll = async () => {
+    if (!selectedUser || !userPermissions) return;
+    setSaving(true);
     try {
-      await api.post('/permissions/grant', {
-        user_id: parseInt(form.user_id),
-        permission_id: parseInt(form.permission_id),
-        valid_till: form.valid_till || null,
-        reason: form.reason
-      });
-      toast.success('Permission granted successfully!');
-      setShowGrantModal(false);
-      setForm({ user_id: '', permission_id: '', valid_till: '', reason: '' });
-      if (selectedUser) fetchUserPermissions(selectedUser.id);
+      const initialCustomIds = userPermissions.custom_permissions?.map((p: any) => p.id) || [];
+      const roleIds = userPermissions.role_permissions?.map((p: any) => p.id) || [];
+      
+      const toGrant = Array.from(localPermIds).filter(id => !roleIds.includes(id) && !initialCustomIds.includes(id));
+      const toRevoke = initialCustomIds.filter((id: number) => !localPermIds.has(id));
+
+      if (toGrant.length === 0 && toRevoke.length === 0) {
+        toast.success('No changes to save');
+        return;
+      }
+
+      // Grant new ones
+      for (const pid of toGrant) {
+        await api.post('/permissions/grant', {
+          user_id: selectedUser.id,
+          permission_id: pid,
+          reason: 'Bulk update via Permission Matrix'
+        });
+      }
+
+      // Revoke old ones
+      for (const pid of toRevoke) {
+        await api.post('/permissions/revoke', {
+          user_id: selectedUser.id,
+          permission_id: pid
+        });
+      }
+
+      toast.success('All permissions updated successfully');
+      await fetchUserPermissions(selectedUser.id);
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to grant permission');
+      toast.error('Failed to save some permissions');
     } finally {
-      setSubmitting(false);
+      setSaving(false);
     }
   };
 
-  const handleRevoke = async (userId: number, permissionId: number) => {
-    if (!confirm('Revoke this permission?')) return;
+  const handleResetToDefault = async () => {
+    if (!selectedUser || !userPermissions) return;
+    if (!confirm('This will remove all custom permissions and reset to role defaults. Proceed?')) return;
+    
+    setSaving(true);
     try {
-      await api.post('/permissions/revoke', {
-        user_id: userId,
-        permission_id: permissionId
-      });
-      toast.success('Permission revoked!');
-      if (selectedUser) fetchUserPermissions(selectedUser.id);
+      const customIds = userPermissions.custom_permissions?.map((p: any) => p.id) || [];
+      for (const pid of customIds) {
+        await api.post('/permissions/revoke', {
+          user_id: selectedUser.id,
+          permission_id: pid
+        });
+      }
+      toast.success('Permissions reset to role defaults');
+      await fetchUserPermissions(selectedUser.id);
     } catch {
-      toast.error('Failed to revoke permission');
+      toast.error('Failed to reset permissions');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleCleanup = async () => {
-    try {
-      const res = await api.post('/permissions/cleanup');
-      toast.success(res.data.message);
-    } catch {
-      toast.error('Failed to cleanup permissions');
+  const filteredUsers = useMemo(() => {
+    let list = users;
+    if (currentUser?.role === 'Branch Admin') {
+      list = list.filter(u => u.role_name !== 'Super Admin' && u.id !== currentUser.id);
     }
-  };
+    return list.filter(u =>
+      u.name?.toLowerCase().includes(search.toLowerCase()) ||
+      u.role_name?.toLowerCase().includes(search.toLowerCase())
+    );
+  }, [users, search, currentUser]);
 
-  const groupedPermissions = permissions.reduce((acc, perm) => {
-    if (!acc[perm.module]) acc[perm.module] = [];
-    acc[perm.module].push(perm);
-    return acc;
-  }, {} as Record<string, Permission[]>);
+  const matrixData = useMemo(() => {
+    const grouped: Record<string, Record<string, Permission>> = {};
+    permissions.forEach(p => {
+      if (!grouped[p.module]) grouped[p.module] = {};
+      grouped[p.module][p.action] = p;
+    });
 
-  const filteredUsers = users.filter(u =>
-    u.name?.toLowerCase().includes(search.toLowerCase()) ||
-    u.role_name?.toLowerCase().includes(search.toLowerCase())
-  );
+    return MODULE_ORDER.filter(m => grouped[m]).map(m => ({
+      module: m,
+      actions: grouped[m]
+    }));
+  }, [permissions]);
+
+  const isBranchAdminSelf = currentUser?.role === 'Branch Admin' && selectedUser?.id === currentUser?.id;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-10">
       <Toaster position="top-right" />
 
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Permissions</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Manage user permissions</p>
-        </div>
-        <div className="flex gap-2">
-          {currentUser?.role === 'Super Admin' && (
-            <button
-              onClick={handleCleanup}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-amber-600 bg-amber-50 hover:bg-amber-100 transition-colors"
-            >
-              <Clock className="h-4 w-4" />
-              Cleanup Expired
-            </button>
-          )}
-          <button
-            onClick={() => setShowGrantModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90"
-            style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-          >
-            <Plus className="h-4 w-4" />
-            Grant Permission
-          </button>
-        </div>
+      <div>
+        <h1 className="text-xl font-bold text-gray-900 dark:text-white">Permissions Matrix</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Standardized access control table</p>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-6">
+      <div className="grid lg:grid-cols-4 gap-6">
 
-        {/* Left — Users list */}
-        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
+        {/* Left — Users list (Span 1) */}
+        <div className="lg:col-span-1 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 flex flex-col h-[calc(100vh-12rem)]">
           <div className="p-4 border-b border-gray-100 dark:border-gray-800">
             <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Select User</h2>
             <div className="relative">
@@ -178,264 +228,178 @@ export default function PermissionsPage() {
             </div>
           </div>
 
-          <div className="divide-y divide-gray-50 max-h-96 overflow-y-auto">
-            {loading && (
-              <div className="flex justify-center py-8">
+          <div className="flex-1 overflow-y-auto divide-y divide-gray-50 dark:divide-gray-800/50">
+            {loading ? (
+              <div className="flex justify-center py-12">
                 <Loader2 className="h-6 w-6 animate-spin text-indigo-500" />
               </div>
-            )}
-            {!loading && filteredUsers.map(user => (
+            ) : filteredUsers.map(user => (
               <button
                 key={user.id}
                 onClick={() => handleSelectUser(user)}
-                className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-left ${
-                  selectedUser?.id === user.id ? 'bg-indigo-50' : ''
+                className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors text-left ${
+                  selectedUser?.id === user.id ? 'bg-indigo-50 dark:bg-indigo-900/20' : ''
                 }`}
               >
-                <div
-                  className="h-8 w-8 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
-                  style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-                >
+                <div className="h-8 w-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 bg-indigo-500">
                   {user.name?.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{user.name}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.role_name}</p>
+                  <p className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-bold tracking-tight">{user.role_name}</p>
                 </div>
-                {selectedUser?.id === user.id && (
-                  <div className="ml-auto w-2 h-2 rounded-full bg-indigo-500 flex-shrink-0" />
-                )}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Right — User permissions */}
-        <div className="lg:col-span-2 space-y-4">
+        {/* Right — Matrix View (Span 3) */}
+        <div className="lg:col-span-3 space-y-4">
           {!selectedUser ? (
-            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-700 flex flex-col items-center justify-center py-20 text-center">
-              <AlertCircle className="h-10 w-10 text-gray-300 mb-3" />
-              <p className="text-gray-500 dark:text-gray-400 text-sm">Select a user to view permissions</p>
+            <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-700 h-full flex flex-col items-center justify-center py-32 text-center shadow-sm">
+              <Shield className="h-10 w-10 text-gray-200 mb-3" />
+              <p className="text-gray-500 dark:text-gray-400 font-medium">Select a user to view matrix</p>
             </div>
           ) : (
-            <>
-              {/* User info */}
-              <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5">
-                <div className="flex items-center gap-3">
-                  <div
-                    className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold"
-                    style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-                  >
+            <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+              
+              {/* Header Card */}
+              <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+                <div className="flex items-center gap-4">
+                  <div className="h-12 w-12 rounded-xl flex items-center justify-center text-white font-bold bg-indigo-600 shadow-md">
                     {selectedUser.name?.charAt(0).toUpperCase()}
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900 dark:text-white">{selectedUser.name}</h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{selectedUser.role_name} — {selectedUser.school_name || 'All Schools'}</p>
+                    <h3 className="font-bold text-gray-900 dark:text-white">{selectedUser.name}</h3>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 uppercase font-bold tracking-widest mt-0.5">
+                      {selectedUser.role_name} • {selectedUser.school_name || 'Global Access'}
+                    </p>
                   </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleResetToDefault}
+                    disabled={saving || isBranchAdminSelf}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Reset to Role
+                  </button>
+                  <button
+                    onClick={handleSaveAll}
+                    disabled={saving || isBranchAdminSelf}
+                    className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-200 dark:shadow-none transition-all disabled:opacity-50"
+                  >
+                    {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                    Save All Changes
+                  </button>
                 </div>
               </div>
 
-              {/* Role permissions */}
-              {userPermissions && (
-                <>
-                  <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5">
-                    <div className="flex items-center gap-2 mb-4">
-                      <Shield className="h-4 w-4 text-indigo-500" />
-                      <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-                        Role Permissions ({userPermissions.role_permissions?.length || 0})
-                      </h3>
-                    </div>
-                    {userPermissions.role_permissions?.length === 0 ? (
-                      <p className="text-sm text-gray-400">No role permissions assigned</p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {userPermissions.role_permissions?.map((perm: Permission) => (
-                          <span
-                            key={perm.id}
-                            className="text-xs px-2.5 py-1 rounded-full font-medium"
-                            style={{ background: '#eef2ff', color: '#4f46e5' }}
-                          >
-                            {perm.module}.{perm.action}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Custom permissions */}
-                  <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-2">
-                        <Key className="h-4 w-4 text-green-500" />
-                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-                          Custom Permissions ({userPermissions.custom_permissions?.length || 0})
-                        </h3>
-                      </div>
-                      <button
-                        onClick={() => {
-                          setForm({ ...form, user_id: selectedUser.id.toString() });
-                          setShowGrantModal(true);
-                        }}
-                        className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
-                      >
-                        + Add
-                      </button>
-                    </div>
-
-                    {userPermissions.custom_permissions?.length === 0 ? (
-                      <p className="text-sm text-gray-400">No custom permissions</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {userPermissions.custom_permissions?.map((perm: any) => (
-                          <div
-                            key={perm.id}
-                            className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-800"
-                          >
-                            <div>
-                              <span
-                                className="text-xs px-2.5 py-1 rounded-full font-medium"
-                                style={{ background: '#ecfdf5', color: '#059669' }}
-                              >
-                                {perm.module}.{perm.action}
-                              </span>
-                              <div className="flex items-center gap-3 mt-1.5">
-                                {perm.reason && (
-                                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                                    Reason: {perm.reason}
-                                  </p>
-                                )}
-                                {perm.valid_till && (
-                                  <p className="text-xs text-amber-500 flex items-center gap-1">
-                                    <Clock className="h-3 w-3" />
-                                    Expires: {new Date(perm.valid_till).toLocaleDateString('en-IN')}
-                                  </p>
-                                )}
-                                {perm.granted_by_name && (
-                                  <p className="text-xs text-gray-400 flex items-center gap-1">
-                                    <User className="h-3 w-3" />
-                                    By: {perm.granted_by_name}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <button
-                              onClick={() => handleRevoke(selectedUser.id, perm.id)}
-                              className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 transition-colors"
-                              title="Revoke permission"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
+              {isBranchAdminSelf && (
+                <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800 p-3 rounded-xl flex items-center gap-2 text-amber-700 dark:text-amber-400 text-xs">
+                  <Info className="h-4 w-4 shrink-0" />
+                  You cannot edit your own permissions. Contact Super Admin.
+                </div>
               )}
-            </>
+
+              {/* Matrix Table */}
+              <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-gray-100 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                        <th className="px-6 py-4 text-left text-xs font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">Module / Page</th>
+                        <th className="px-4 py-4 text-center text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">VIEW</th>
+                        <th className="px-4 py-4 text-center text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">CREATE</th>
+                        <th className="px-4 py-4 text-center text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">EDIT</th>
+                        <th className="px-4 py-4 text-center text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">DELETE</th>
+                        <th className="px-4 py-4 text-center text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">ACTIONS</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50 dark:divide-gray-800/50">
+                      {matrixData.map((row, idx) => (
+                        <tr key={row.module} className={`${idx % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50/30 dark:bg-gray-800/10'} hover:bg-indigo-50/20 dark:hover:bg-indigo-900/10 transition-colors`}>
+                          <td className="px-6 py-4">
+                            <span className="text-sm font-bold text-gray-700 dark:text-gray-300 capitalize">
+                              {row.module.replace(/_/g, ' ')}
+                            </span>
+                          </td>
+                          {['view', 'create', 'edit', 'delete'].map(action => {
+                            const p = row.actions[action];
+                            if (!p) return <td key={action} className="px-4 py-4" />;
+                            
+                            const isRoleBased = userPermissions?.role_permissions?.some((rp: any) => rp.id === p.id);
+                            const isChecked = localPermIds.has(p.id);
+
+                            return (
+                              <td key={action} className="px-4 py-4 text-center">
+                                <label className={`relative inline-flex items-center justify-center cursor-pointer group ${isRoleBased ? 'cursor-not-allowed opacity-60' : ''}`}>
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => handleToggleLocal(p.id)}
+                                    disabled={isRoleBased || isBranchAdminSelf}
+                                    className="sr-only peer"
+                                  />
+                                  <div className={`h-5 w-5 rounded-md border-2 transition-all flex items-center justify-center ${
+                                    isChecked 
+                                      ? 'bg-green-500 border-green-500 shadow-sm' 
+                                      : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 group-hover:border-indigo-400'
+                                  }`}>
+                                    {isChecked && <Check className="h-3 w-3 text-white stroke-[4px]" />}
+                                  </div>
+                                  {isRoleBased && <span className="absolute -bottom-3 text-[7px] font-black text-indigo-500 uppercase tracking-tighter">Role</span>}
+                                </label>
+                              </td>
+                            );
+                          })}
+                          <td className="px-4 py-4">
+                             <div className="flex flex-col gap-1 items-center">
+                               {Object.entries(row.actions).filter(([a]) => !['view', 'create', 'edit', 'delete'].includes(a)).map(([action, p]) => {
+                                  const isRoleBased = userPermissions?.role_permissions?.some((rp: any) => rp.id === p.id);
+                                  const isChecked = localPermIds.has(p.id);
+                                  return (
+                                    <div key={action} className="flex items-center gap-1.5">
+                                      <input
+                                        type="checkbox"
+                                        checked={isChecked}
+                                        onChange={() => handleToggleLocal(p.id)}
+                                        disabled={isRoleBased || isBranchAdminSelf}
+                                        className="h-3 w-3 rounded text-indigo-600 focus:ring-indigo-500"
+                                      />
+                                      <span className="text-[10px] font-bold text-gray-400 uppercase">{action}</span>
+                                    </div>
+                                  );
+                               })}
+                             </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Legend */}
+              <div className="flex flex-wrap items-center gap-6 px-4 py-3 bg-gray-50/50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700">
+                <div className="flex items-center gap-2">
+                   <div className="h-4 w-4 rounded bg-green-500 flex items-center justify-center"><Check className="h-2.5 w-2.5 text-white" /></div>
+                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-tight">Permission Granted</span>
+                </div>
+                <div className="flex items-center gap-2">
+                   <div className="h-4 w-4 rounded border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"></div>
+                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-tight">No Access</span>
+                </div>
+                <div className="flex items-center gap-2">
+                   <span className="text-[9px] font-black text-indigo-500 uppercase tracking-tighter">Role</span>
+                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-tight">Inherited from role (Fixed)</span>
+                </div>
+              </div>
+
+            </div>
           )}
         </div>
       </div>
-
-      {/* Grant Permission Modal */}
-      {showGrantModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
-          <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-md shadow-xl">
-            <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-gray-900 dark:text-white">Grant Permission</h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Assign custom permission to a user</p>
-              </div>
-              <button onClick={() => setShowGrantModal(false)}>
-                <X className="h-5 w-5 text-gray-400" />
-              </button>
-            </div>
-
-            <form onSubmit={handleGrant} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">User *</label>
-                <select
-                  value={form.user_id}
-                  onChange={(e) => setForm({ ...form, user_id: e.target.value })}
-                  className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  required
-                >
-                  <option value="">Select user</option>
-                  {users.map(u => (
-                    <option key={u.id} value={u.id}>{u.name} — {u.role_name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Permission *</label>
-                <select
-                  value={form.permission_id}
-                  onChange={(e) => setForm({ ...form, permission_id: e.target.value })}
-                  className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  required
-                >
-                  <option value="">Select permission</option>
-                  {Object.entries(groupedPermissions).map(([module, perms]) => (
-                    <optgroup key={module} label={module.toUpperCase()}>
-                      {perms.map(p => (
-                        <option key={p.id} value={p.id}>
-                          {p.action} — {p.description}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Valid Till (optional)
-                </label>
-                <input
-                  type="date"
-                  value={form.valid_till}
-                  onChange={(e) => setForm({ ...form, valid_till: e.target.value })}
-                  className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  min={new Date().toISOString().split('T')[0]}
-                />
-                <p className="text-xs text-gray-400 mt-1">Leave empty for permanent permission</p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Reason (optional)
-                </label>
-                <input
-                  type="text"
-                  value={form.reason}
-                  onChange={(e) => setForm({ ...form, reason: e.target.value })}
-                  className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  placeholder="e.g. Temporary access while accountant is on leave"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowGrantModal(false)}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-                  style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-                >
-                  {submitting ? 'Granting...' : 'Grant Permission'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

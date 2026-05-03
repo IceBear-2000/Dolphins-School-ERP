@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import api from '@/lib/api';
 import { getUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
+import { useRouter } from 'next/navigation';
 import {
   Plus, Search, Shield, Pencil, Trash2,
   Lock, Loader2, AlertCircle, X, Check
@@ -32,6 +34,7 @@ interface Permission {
 }
 
 export default function RolesPage() {
+  const router = useRouter();
   const [roles, setRoles] = useState<Role[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
@@ -50,7 +53,12 @@ export default function RolesPage() {
   });
 
   useEffect(() => {
-    setCurrentUser(getUser());
+    const user = getUser();
+    if (user?.role !== 'Super Admin' && !can('roles', 'view')) {
+      router.push('/dashboard');
+      return;
+    }
+    setCurrentUser(user);
     fetchAll();
   }, []);
 

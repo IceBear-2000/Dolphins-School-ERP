@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import { getUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import {
   ArrowLeft, ChevronLeft, ChevronRight, Check,
   Loader2, Upload, X, Camera, Plus,
@@ -422,6 +423,10 @@ export default function NewStudentPage() {
     setF(p => ({ ...p, [k]: v }));
 
   useEffect(() => {
+    if (!can('students', 'create')) {
+      router.push('/dashboard/students');
+      return;
+    }
     const u = getUser();
     setUser(u);
     api.get('/classes').then(r => setCls(r.data.classes)).catch(() => {});

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getUser, clearAuth, getMustChangePassword } from '@/lib/auth';
+import { fetchAndCachePermissions } from '@/lib/permissions';
 import api from '@/lib/api';
 import {
   LayoutDashboard,
@@ -67,6 +68,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const [user, setUser]           = useState<any>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [userPermissions, setUserPermissions] = useState<any[]>([]);
+  const [loadingPerms, setLoadingPerms] = useState(true);
 
   /* nav collapse state */
   const [adminOpen, setAdminOpen] = useState(() => {
@@ -114,7 +117,53 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       return;
     }
     setUser(u);
+    fetchAndCachePermissions(); // Populate the cache for the 'can' function
+    if (u.role !== 'Super Admin') {
+      fetchUserPermissions(u.id);
+    } else {
+      setLoadingPerms(false);
+    }
   }, [pathname]);
+
+  const fetchUserPermissions = async (userId: number) => {
+    try {
+      const res = await api.get(`/permissions/user/${userId}`);
+      const allPerms = [
+        ...(res.data.role_permissions || []),
+        ...(res.data.custom_permissions || [])
+      ];
+      setUserPermissions(allPerms);
+    } catch (err) {
+      console.error('Failed to fetch permissions');
+    } finally {
+      setLoadingPerms(false);
+    }
+  };
+
+  const hasPermission = (module: string, action = 'view') => {
+    if (!user) return false;
+    if (user.role === 'Super Admin') return true;
+    return userPermissions.some(p => p.module === module && p.action === action);
+  };
+
+  const branchAdminDefaultModules = [
+    'dashboard', 'school_settings', 'classes', 'students', 'admissions', 'attendance', 'tc', 'id_cards', 'promotions'
+  ];
+
+  const canSeeModule = (module: string) => {
+    if (!user) return false;
+    if (user.role === 'Super Admin') return true;
+    if (user.role === 'Branch Admin') {
+      // If no custom/role permissions set in DB, show default branch admin pages
+      // EXCEPT Users, Roles, Permissions which always require explicit permission
+      if (['users', 'roles', 'permissions'].includes(module)) {
+        return hasPermission(module, 'view');
+      }
+      if (userPermissions.length === 0) return branchAdminDefaultModules.includes(module);
+      return hasPermission(module, 'view');
+    }
+    return hasPermission(module, 'view');
+  };
 
   /* fetch on mount + re-fetch on every navigation (picks up server-side changes) */
   useEffect(() => {
@@ -294,71 +343,85 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-4 overflow-y-auto">
-          <button onClick={toggleAdmin} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-150">
-            <Settings2 className="h-4 w-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
-            Admin Settings
-            <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 dark:text-gray-500 transition-transform duration-200 ${adminOpen ? '' : '-rotate-90'}`} />
-          </button>
-
-          <div className={`overflow-hidden transition-all duration-200 ${adminOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
-            <div className="mt-0.5 space-y-0.5">
-              {isSuperAdmin && <NavLink href="/dashboard" icon={LayoutDashboard} label="Dashboard" indent="pl-6" />}
-              {isSuperAdmin && <NavLink href="/dashboard/schools" icon={School} label="School" indent="pl-6" />}
-              {canManage    && <NavLink href="/dashboard/school-settings" icon={Settings}  label="School Settings" indent="pl-6" />}
-              {canManage    && <NavLink href="/dashboard/activity-logs"   icon={Activity} label="Activity Logs"   indent="pl-6" />}
-
-              {canManage && (
-                <>
-                  {/* Users row: Link navigates, chevron only toggles submenu */}
-                  <div className={`flex items-center rounded-xl text-sm font-medium transition-all duration-150 ${isUsersGroupActive ? 'bg-indigo-50 dark:bg-indigo-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
-                    <Link
-                      href="/dashboard/users"
-                      onClick={() => { setUsersOpen(true); setSidebarOpen(false); }}
-                      className={`flex items-center gap-2.5 pl-6 py-2 flex-1 min-w-0 ${isUsersGroupActive ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'}`}
-                    >
-                      <Users className={`h-4 w-4 flex-shrink-0 ${isUsersGroupActive ? 'text-indigo-500' : 'text-gray-400 dark:text-gray-500'}`} />
-                      Users
-                    </Link>
-                    <button
-                      onClick={toggleUsers}
-                      className={`flex-shrink-0 p-2 pr-3 rounded-r-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors ${isUsersGroupActive ? 'text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`}
-                      aria-label={usersOpen ? 'Collapse submenu' : 'Expand submenu'}
-                    >
-                      <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${usersOpen ? '' : '-rotate-90'}`} />
-                    </button>
-                  </div>
-                  <div className={`overflow-hidden transition-all duration-200 ${usersOpen ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0'}`}>
-                    <div className="mt-0.5 space-y-0.5">
-                      {isSuperAdmin && <NavLink href="/dashboard/roles"       icon={Shield} label="Roles"       indent="pl-10" />}
-                      <NavLink       href="/dashboard/permissions" icon={Key}    label="Permissions" indent="pl-10" />
-                    </div>
-                  </div>
-                </>
-              )}
+          {loadingPerms ? (
+            <div className="space-y-4 px-3">
+              {[1, 2, 3, 4, 5, 6].map(i => (
+                <div key={i} className="h-9 w-full bg-gray-100 dark:bg-gray-800 animate-pulse rounded-xl" />
+              ))}
             </div>
-          </div>
+          ) : (
+            <>
+              {(isSuperAdmin || canSeeModule('dashboard') || canSeeModule('schools') || canSeeModule('school_settings') || canSeeModule('activity_logs') || canManage) && (
+                <button onClick={toggleAdmin} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-150">
+                  <Settings2 className="h-4 w-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
+                  Admin Settings
+                  <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 dark:text-gray-500 transition-transform duration-200 ${adminOpen ? '' : '-rotate-90'}`} />
+                </button>
+              )}
 
-          {/* ── Student Management ── */}
-          {canStudentMenu && (
-            <div className="mt-2">
-              <button onClick={toggleStudent} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-150">
-                <GraduationCap className="h-4 w-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
-                Student Management
-                <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 dark:text-gray-500 transition-transform duration-200 ${studentOpen ? '' : '-rotate-90'}`} />
-              </button>
-
-              <div className={`overflow-hidden transition-all duration-200 ${studentOpen ? 'max-h-80 opacity-100' : 'max-h-0 opacity-0'}`}>
+              <div className={`overflow-hidden transition-all duration-200 ${adminOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
                 <div className="mt-0.5 space-y-0.5">
-                  {canManage      && <NavLink href="/dashboard/classes"    icon={BookOpen}      label="Classes & Sections"   indent="pl-6" />}
-                  {canStudentMenu && <NavLink href="/dashboard/students"   icon={UserCheck}     label="Students"             indent="pl-6" />}
-                  {canStudentMenu && <NavLink href="/dashboard/attendance" icon={CalendarCheck} label="Attendance"           indent="pl-6" />}
-                  {canManage      && <NavLink href="/dashboard/admissions" icon={ClipboardList} label="Admissions"           indent="pl-6" />}
-                  {canManage      && <NavLink href="/dashboard/tc"         icon={Scroll}        label="Transfer Certificate" indent="pl-6" />}
-                  {canManage      && <NavLink href="/dashboard/id-cards"   icon={CreditCard}    label="ID Cards"             indent="pl-6" />}
-                  {canManage      && <NavLink href="/dashboard/promotions" icon={TrendingUp}    label="Promotions"           indent="pl-6" />}
+                  {(isSuperAdmin || canSeeModule('dashboard')) && <NavLink href="/dashboard" icon={LayoutDashboard} label="Dashboard" indent="pl-6" />}
+                  {isSuperAdmin && <NavLink href="/dashboard/schools" icon={School} label="School" indent="pl-6" />}
+                  {canSeeModule('school_settings') && <NavLink href="/dashboard/school-settings" icon={Settings}  label="School Settings" indent="pl-6" />}
+                  {canSeeModule('activity_logs') && <NavLink href="/dashboard/activity-logs"   icon={Activity} label="Activity Logs"   indent="pl-6" />}
+
+                  {canManage && (
+                    <>
+                      {/* Users row: Link navigates, chevron only toggles submenu */}
+                      {(isSuperAdmin || canSeeModule('users')) && (
+                        <div className={`flex items-center rounded-xl text-sm font-medium transition-all duration-150 ${isUsersGroupActive ? 'bg-indigo-50 dark:bg-indigo-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+                          <Link
+                            href="/dashboard/users"
+                            onClick={() => { setUsersOpen(true); setSidebarOpen(false); }}
+                            className={`flex items-center gap-2.5 pl-6 py-2 flex-1 min-w-0 ${isUsersGroupActive ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'}`}
+                          >
+                            <Users className={`h-4 w-4 flex-shrink-0 ${isUsersGroupActive ? 'text-indigo-500' : 'text-gray-400 dark:text-gray-500'}`} />
+                            Users
+                          </Link>
+                          <button
+                            onClick={toggleUsers}
+                            className={`flex-shrink-0 p-2 pr-3 rounded-r-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors ${isUsersGroupActive ? 'text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`}
+                            aria-label={usersOpen ? 'Collapse submenu' : 'Expand submenu'}
+                          >
+                            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${usersOpen ? '' : '-rotate-90'}`} />
+                          </button>
+                        </div>
+                      )}
+                      <div className={`overflow-hidden transition-all duration-200 ${usersOpen ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0'}`}>
+                        <div className="mt-0.5 space-y-0.5">
+                          {(isSuperAdmin || canSeeModule('roles')) && <NavLink href="/dashboard/roles"       icon={Shield} label="Roles"       indent="pl-10" />}
+                          {(isSuperAdmin || canSeeModule('permissions')) && <NavLink       href="/dashboard/permissions" icon={Key}    label="Permissions" indent="pl-10" />}
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
-            </div>
+
+              {/* ── Student Management ── */}
+              {(isSuperAdmin || canSeeModule('classes') || canSeeModule('students') || canSeeModule('attendance') || canSeeModule('admissions') || canSeeModule('tc') || canSeeModule('id_cards') || canSeeModule('promotions')) && (
+                <div className="mt-2">
+                  <button onClick={toggleStudent} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-150">
+                    <GraduationCap className="h-4 w-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
+                    Student Management
+                    <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 dark:text-gray-500 transition-transform duration-200 ${studentOpen ? '' : '-rotate-90'}`} />
+                  </button>
+
+                  <div className={`overflow-hidden transition-all duration-200 ${studentOpen ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
+                    <div className="mt-0.5 space-y-0.5">
+                      {canSeeModule('classes')    && <NavLink href="/dashboard/classes"    icon={BookOpen}      label="Classes & Sections"   indent="pl-6" />}
+                      {canSeeModule('students')   && <NavLink href="/dashboard/students"   icon={UserCheck}     label="Students"             indent="pl-6" />}
+                      {canSeeModule('attendance') && <NavLink href="/dashboard/attendance" icon={CalendarCheck} label="Attendance"           indent="pl-6" />}
+                      {canSeeModule('admissions') && <NavLink href="/dashboard/admissions" icon={ClipboardList} label="Admissions"           indent="pl-6" />}
+                      {canSeeModule('tc')         && <NavLink href="/dashboard/tc"         icon={Scroll}        label="Transfer Certificate" indent="pl-6" />}
+                      {canSeeModule('id_cards')   && <NavLink href="/dashboard/id-cards"   icon={CreditCard}    label="ID Cards"             indent="pl-6" />}
+                      {canSeeModule('promotions') && <NavLink href="/dashboard/promotions" icon={TrendingUp}    label="Promotions"           indent="pl-6" />}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </nav>
 

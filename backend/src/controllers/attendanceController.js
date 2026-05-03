@@ -15,15 +15,16 @@ const markAttendance = async (req, res) => {
     }
 
     // attendance_data = [{ student_id, status, remarks }]
+    const dateOnly = typeof date === 'string' ? date.split('T')[0] : date;
     let marked = 0;
     for (const record of attendance_data) {
       await query(
         `INSERT INTO attendance (school_id, class_id, section_id, student_id, date, status, remarks, marked_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         VALUES ($1,$2,$3,$4,$5::date,$6,$7,$8)
          ON CONFLICT (student_id, date)
          DO UPDATE SET status = $6, remarks = $7, marked_by = $8`,
         [assignedSchoolId, class_id, section_id || null,
-         record.student_id, date, record.status || 'present',
+         record.student_id, dateOnly, record.status || 'present',
          record.remarks || null, req.user.id]
       );
       marked++;
@@ -62,17 +63,18 @@ const getAttendance = async (req, res) => {
     }
 
     // Get all students of the class with their attendance for the day
+    const dateOnly = typeof date === 'string' ? date.split('T')[0] : date;
     let studentQuery = `
       SELECT st.id, st.first_name, st.last_name, st.enrollment_no, st.photo,
              st.roll_no,
              a.status as attendance_status, a.remarks as attendance_remarks,
              a.id as attendance_id
       FROM students st
-      LEFT JOIN attendance a ON a.student_id = st.id AND a.date = $3
+      LEFT JOIN attendance a ON a.student_id = st.id AND a.date = $3::date
       WHERE st.class_id = $1 AND st.school_id = $2 AND st.status = 'active'
     `;
 
-    const params = [class_id, assignedSchoolId, date];
+    const params = [class_id, assignedSchoolId, dateOnly];
 
     if (section_id) {
       studentQuery += ` AND st.section_id = $4`;
@@ -126,7 +128,7 @@ const getStudentAttendance = async (req, res) => {
     }
 
     const result = await query(
-      `SELECT a.*, u.name as marked_by_name
+      `SELECT a.*, a.date::text as date, u.name as marked_by_name
        FROM attendance a
        LEFT JOIN users u ON a.marked_by = u.id
        WHERE ${conditions.join(' AND ')}
@@ -338,7 +340,9 @@ const getHolidays = async (req, res) => {
     }
 
     const result = await query(
-      `SELECT * FROM holidays WHERE ${conditions.join(' AND ')} ORDER BY date ASC`,
+      `SELECT id, school_id, TO_CHAR(date, 'YYYY-MM-DD') as date, 
+       name, type, academic_year, created_by, created_at 
+       FROM holidays WHERE ${conditions.join(' AND ')} ORDER BY date ASC`,
       params
     );
 
@@ -359,12 +363,14 @@ const addHoliday = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Date and name are required' });
     }
 
+    const dateOnly = typeof date === 'string' ? date.split('T')[0] : date;
+
     const result = await query(
       `INSERT INTO holidays (school_id, date, name, type, academic_year, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6)
+       VALUES ($1,$2::date,$3,$4,$5,$6)
        ON CONFLICT (school_id, date) DO UPDATE SET name = $3, type = $4
        RETURNING *`,
-      [assignedSchoolId, date, name, type || 'holiday', academic_year, req.user.id]
+      [assignedSchoolId, dateOnly, name, type || 'holiday', academic_year, req.user.id]
     );
 
     res.status(201).json({ success: true, message: 'Holiday added!', holiday: result.rows[0] });
@@ -382,11 +388,12 @@ const addBulkHolidays = async (req, res) => {
 
     let added = 0;
     for (const holiday of holidays) {
+      const dateOnly = typeof holiday.date === 'string' ? holiday.date.split('T')[0] : holiday.date;
       await query(
         `INSERT INTO holidays (school_id, date, name, type, academic_year, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6)
+         VALUES ($1,$2::date,$3,$4,$5,$6)
          ON CONFLICT (school_id, date) DO UPDATE SET name = $3, type = $4`,
-        [assignedSchoolId, holiday.date, holiday.name,
+        [assignedSchoolId, dateOnly, holiday.name,
          holiday.type || 'holiday', academic_year, req.user.id]
       );
       added++;

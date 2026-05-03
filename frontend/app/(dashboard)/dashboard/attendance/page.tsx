@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import api from '@/lib/api';
 import { getUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import {
   Calendar, Users, AlertCircle, Save,
   Loader2, BarChart3, Printer, CalendarX,
   Trash2, Pencil, X, Plus,
+  Search, Filter, ChevronLeft, ChevronRight, RotateCcw, Info
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -161,9 +163,14 @@ const INDIAN_HOLIDAYS_DATA: Record<string, Array<{ date: string; name: string; t
 const SEL = 'px-3 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-700 dark:text-gray-200 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed';
 const LBL = 'block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 uppercase tracking-wide';
 
-function today() { return new Date().toISOString().split('T')[0]; }
-function fmtDate(ds: string) { return new Date(ds).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); }
-function fmtDay(ds: string)  { return new Date(ds).toLocaleDateString('en-IN', { weekday: 'short' }); }
+const formatDate = (date: string | Date) => {
+  const d = typeof date === 'string' && !date.includes('T') ? new Date(date + 'T12:00:00') : new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+function today() { return formatDate(new Date()); }
+function fmtDate(ds: string) { return new Date(ds + 'T12:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); }
+function fmtDay(ds: string)  { return new Date(ds + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short' }); }
 function nowLabel() { return new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); }
 
 function getAcYearMonths(acYear: string): { year: number; month: number }[] {
@@ -340,13 +347,23 @@ export default function AttendancePage() {
   const [holAcYear,     setHolAcYear]     = useState(currentAcYear());
   const [holidays,      setHolidays]      = useState<HolidayItem[]>([]);
   const [holLoading,    setHolLoading]    = useState(false);
-  const [weeklyOff,     setWeeklyOff]     = useState<number[]>([0]);
+  const [extraWeeklyOff, setExtraWeeklyOff] = useState<number | null>(null); // Sunday(0) is fixed
+  const [holFilterMonth, setHolFilterMonth] = useState('all');
+  const [holFilterType,  setHolFilterType]  = useState('all');
+  const [holSearch,      setHolSearch]      = useState('');
+  const [holPage,        setHolPage]        = useState(1);
+  
   const [showAddModal,  setShowAddModal]  = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [editHol,       setEditHol]       = useState<HolidayItem | null>(null);
+  
+  const [modalMode,     setModalMode]     = useState<'single' | 'range'>('single');
   const [modalDate,     setModalDate]     = useState('');
+  const [modalToDate,   setModalToDate]   = useState('');
   const [modalName,     setModalName]     = useState('');
   const [modalType,     setModalType]     = useState('holiday');
+  const [excludeSun,    setExcludeSun]    = useState(true);
+  
   const [modalSaving,   setModalSaving]   = useState(false);
   const [selectedBulk,  setSelectedBulk]  = useState<Set<number>>(new Set());
 
@@ -357,10 +374,16 @@ export default function AttendancePage() {
   useEffect(() => {
     const u = getUser();
     setUser(u);
-    api.get('/classes').then(r => setClasses(r.data.classes || [])).catch(() => {});
+    api.get('/classes').then(r => {
+      const all = r.data.classes || [];
+      const unique = all.filter((cls: any, idx: number, self: any[]) =>
+        idx === self.findIndex((c: any) => c.id === cls.id)
+      );
+      setClasses(unique);
+    }).catch(() => {});
     if (u?.school_id) {
       const stored = localStorage.getItem(`weekly_off_${u.school_id}`);
-      if (stored) { try { setWeeklyOff(JSON.parse(stored)); } catch {} }
+      if (stored !== null && stored !== 'null') { setExtraWeeklyOff(parseInt(stored)); }
     }
   }, []);
 
@@ -373,7 +396,7 @@ export default function AttendancePage() {
   }, [selClass]);
 
   useEffect(() => {
-    if (tab === 3) loadHolidays();
+    if (tab === 3) fetchHolidays();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, holAcYear]);
 
@@ -383,7 +406,14 @@ export default function AttendancePage() {
     if (!selClass || !date) { toast.error('Select class and date'); return; }
     setLoading(true); setLoaded(false);
     try {
-      const res  = await api.get('/attendance', { params: { class_id: selClass, section_id: selSec || undefined, date } });
+      const res  = await api.get('/attendance', {
+        params: {
+          class_id: selClass,
+          section_id: selSec || undefined,
+          date,
+          school_id: user?.school_id || 1
+        }
+      });
       const rows: StudentRow[] = res.data.students || [];
       setStudents(rows);
       const map: Record<number, AttRecord> = {};
@@ -417,7 +447,7 @@ export default function AttendancePage() {
       await api.post('/attendance/mark', {
         class_id:        parseInt(selClass),
         section_id:      selSec ? parseInt(selSec) : null,
-        date,
+        date, // Already a string
         school_id:       user?.school_id,
         attendance_data: marked.map(([sid, v]) => ({ student_id: parseInt(sid), status: v.status, remarks: v.remarks || null })),
       });
@@ -485,10 +515,15 @@ export default function AttendancePage() {
 
   // ── TAB 3 ──────────────────────────────────────────────────────────────────
 
-  const loadHolidays = async () => {
+  const fetchHolidays = async () => {
     setHolLoading(true);
     try {
-      const res = await api.get('/attendance/holidays', { params: { academic_year: holAcYear } });
+      const res = await api.get('/attendance/holidays', {
+        params: {
+          academic_year: holAcYear,
+          school_id: user?.school_id || 1
+        }
+      });
       setHolidays(res.data.holidays || []);
     } catch { toast.error('Failed to load holidays'); }
     finally { setHolLoading(false); }
@@ -496,6 +531,7 @@ export default function AttendancePage() {
 
   const openDateModal = (ds: string) => {
     const existing = holidayMap[ds];
+    setModalMode('single');
     if (existing) {
       setEditHol(existing);
       setModalDate(ds);
@@ -512,25 +548,59 @@ export default function AttendancePage() {
 
   const openBlankModal = () => {
     setEditHol(null);
+    setModalMode('single');
     setModalDate('');
+    setModalToDate('');
     setModalName('');
     setModalType('holiday');
+    setExcludeSun(true);
     setShowAddModal(true);
   };
 
   const saveHolidayModal = async () => {
-    if (!modalDate || !modalName.trim()) { toast.error('Date and name are required'); return; }
-    setModalSaving(true);
-    try {
-      await api.post('/attendance/holidays', {
-        date: modalDate, name: modalName.trim(), type: modalType,
-        academic_year: holAcYear, school_id: user?.school_id,
-      });
-      toast.success(editHol ? 'Holiday updated!' : 'Holiday added!');
-      setShowAddModal(false);
-      await loadHolidays();
-    } catch { toast.error('Failed to save holiday'); }
-    finally { setModalSaving(false); }
+    if (modalMode === 'single') {
+      if (!modalDate || !modalName.trim()) { toast.error('Date and name are required'); return; }
+      setModalSaving(true);
+      try {
+        await api.post('/attendance/holidays', {
+          date: modalDate, name: modalName.trim(), type: modalType,
+          academic_year: holAcYear, school_id: user?.school_id || 1,
+        });
+        toast.success(editHol ? 'Holiday updated!' : 'Holiday added!');
+        setShowAddModal(false);
+        await fetchHolidays();
+      } catch { toast.error('Failed to save holiday'); }
+      finally { setModalSaving(false); }
+    } else {
+      // RANGE MODE
+      if (!modalDate || !modalToDate || !modalName.trim()) { toast.error('Dates and name are required'); return; }
+      if (modalToDate < modalDate) { toast.error('To Date must be after From Date'); return; }
+      
+      setModalSaving(true);
+      try {
+        const dates: any[] = [];
+        let curr = new Date(modalDate + 'T12:00:00');
+        const end = new Date(modalToDate + 'T12:00:00');
+        
+        while (curr <= end) {
+          const ds = curr.toISOString().split('T')[0];
+          if (!(excludeSun && curr.getDay() === 0)) {
+            dates.push({ date: ds, name: modalName.trim(), type: modalType });
+          }
+          curr.setDate(curr.getDate() + 1);
+        }
+        
+        if (dates.length === 0) { toast.error('No dates to add (all skipped)'); setModalSaving(false); return; }
+        
+        await api.post('/attendance/holidays/bulk', {
+          holidays: dates, academic_year: holAcYear, school_id: user?.school_id || 1,
+        });
+        toast.success(`${dates.length} holidays added!`);
+        setShowAddModal(false);
+        await fetchHolidays();
+      } catch { toast.error('Failed to add range'); }
+      finally { setModalSaving(false); }
+    }
   };
 
   const handleDeleteHoliday = async (id: number) => {
@@ -539,7 +609,7 @@ export default function AttendancePage() {
       await api.delete(`/attendance/holidays/${id}`);
       toast.success('Holiday deleted!');
       setShowAddModal(false);
-      await loadHolidays();
+      await fetchHolidays();
     } catch { toast.error('Failed to delete'); }
   };
 
@@ -549,22 +619,14 @@ export default function AttendancePage() {
     try {
       const toAdd = [...selectedBulk].map(i => bulkList[i]);
       await api.post('/attendance/holidays/bulk', {
-        holidays: toAdd, academic_year: holAcYear, school_id: user?.school_id,
+        holidays: toAdd, academic_year: holAcYear, school_id: user?.school_id || 1,
       });
       toast.success(`${selectedBulk.size} holidays added!`);
       setShowBulkModal(false);
       setSelectedBulk(new Set());
-      await loadHolidays();
+      await fetchHolidays();
     } catch { toast.error('Failed to add holidays'); }
     finally { setModalSaving(false); }
-  };
-
-  const toggleWeeklyOff = (day: number) => {
-    const updated = weeklyOff.includes(day)
-      ? weeklyOff.filter(d => d !== day)
-      : [...weeklyOff, day];
-    setWeeklyOff(updated);
-    if (user?.school_id) localStorage.setItem(`weekly_off_${user.school_id}`, JSON.stringify(updated));
   };
 
   // ── Print ──────────────────────────────────────────────────────────────────
@@ -589,9 +651,86 @@ export default function AttendancePage() {
 
   const acYearMonths   = getAcYearMonths(holAcYear);
   const bulkList       = INDIAN_HOLIDAYS_DATA[holAcYear] || [];
-  const canEdit        = user?.role_name === 'Super Admin' || user?.role_name === 'Branch Admin';
+  
+  const canMarkAtt     = can('attendance', 'create');
+  const canAddHol      = can('holidays', 'create');
+  const canEditHol     = can('holidays', 'edit');
+  const canDeleteHol   = can('holidays', 'delete');
+  
   const todayStr       = today();
   const sortedHolidays = [...holidays].sort((a, b) => (a.date as string).localeCompare(b.date as string));
+
+  const sessionStats = useMemo(() => {
+    const months = getAcYearMonths(holAcYear);
+    let totalDays = 0;
+    let sundays = 0;
+    let otherOff = 0;
+    const monthCounts: Record<string, number> = {};
+
+    months.forEach(({ year, month }) => {
+      const dim = new Date(year, month + 1, 0).getDate();
+      totalDays += dim;
+      for (let d = 1; d <= dim; d++) {
+        const dow = new Date(year, month, d).getDay();
+        if (dow === 0) sundays++;
+        else if (extraWeeklyOff !== null && dow === extraWeeklyOff) otherOff++;
+      }
+      const mKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+      monthCounts[mKey] = holidays.filter(h => h.date.startsWith(mKey)).length;
+    });
+
+    const holidayDates = new Set(holidays.map(h => h.date.split('T')[0]));
+    const nonWorkingHolidays = [...holidayDates].filter(ds => {
+      const d = new Date(ds + 'T12:00:00');
+      const dow = d.getDay();
+      return dow !== 0 && (extraWeeklyOff === null || dow !== extraWeeklyOff);
+    }).length;
+
+    const eventExams = holidays.filter(h => h.type === 'event' || h.type === 'exam').length;
+    const workingDays = totalDays - sundays - otherOff - nonWorkingHolidays;
+
+    return {
+      totalDays,
+      sundays,
+      otherOff,
+      nonWorkingHolidays,
+      workingDays,
+      eventExams,
+      actualHolidays: holidays.length,
+      monthCounts,
+      months
+    };
+  }, [holAcYear, holidays, extraWeeklyOff]);
+
+  const filteredHolidays = useMemo(() => {
+    return sortedHolidays.filter(h => {
+      const d = new Date(h.date + 'T12:00:00');
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const matchMonth = holFilterMonth === 'all' || m === holFilterMonth;
+      const matchType = holFilterType === 'all' || h.type === holFilterType;
+      const matchSearch = !holSearch || h.name.toLowerCase().includes(holSearch.toLowerCase());
+      return matchMonth && matchType && matchSearch;
+    });
+  }, [sortedHolidays, holFilterMonth, holFilterType, holSearch]);
+
+  const paginatedHolidays = filteredHolidays.slice((holPage - 1) * 20, holPage * 20);
+  const totalPages = Math.ceil(filteredHolidays.length / 20);
+
+  const uniqueClasses  = classes.filter((cls, idx, self) => idx === self.findIndex(c => c.id === cls.id));
+  const weeklyOffDays  = extraWeeklyOff !== null ? [0, extraWeeklyOff] : [0];
+  
+  // Preview for range
+  let rangePreview = '';
+  if (modalMode === 'range' && modalDate && modalToDate) {
+    let count = 0;
+    let curr = new Date(modalDate + 'T12:00:00');
+    const end = new Date(modalToDate + 'T12:00:00');
+    while (curr <= end) {
+      if (!(excludeSun && curr.getDay() === 0)) count++;
+      curr.setDate(curr.getDate() + 1);
+    }
+    rangePreview = `Will add ${count} holidays`;
+  }
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -662,7 +801,7 @@ export default function AttendancePage() {
                 <label className={LBL}>Class</label>
                 <select value={selClass} onChange={e => setSelClass(e.target.value)} className={SEL}>
                   <option value="">Select class</option>
-                  {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {uniqueClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div>
@@ -762,8 +901,9 @@ export default function AttendancePage() {
                                     const cfg = STATUS_CFG[s]; const sel = status === s;
                                     return (
                                       <button key={s} title={cfg.title}
-                                        onClick={() => setStatus(st.id, sel ? '' : s)}
-                                        className={`min-w-[32px] h-8 px-2 rounded-lg text-xs font-bold transition-all ${sel ? cfg.btnOn : cfg.btnOff} hover:opacity-80`}
+                                        onClick={() => canMarkAtt && setStatus(st.id, sel ? '' : s)}
+                                        disabled={!canMarkAtt}
+                                        className={`min-w-[32px] h-8 px-2 rounded-lg text-xs font-bold transition-all ${sel ? cfg.btnOn : cfg.btnOff} ${canMarkAtt ? 'hover:opacity-80' : 'cursor-not-allowed opacity-60'}`}
                                       >{cfg.label}</button>
                                     );
                                   })}
@@ -772,8 +912,9 @@ export default function AttendancePage() {
                               <td className="px-4 py-2.5">
                                 <input type="text" value={att.remarks}
                                   onChange={e => setRemarks(st.id, e.target.value)}
-                                  placeholder="Optional note…"
-                                  className="w-full max-w-[200px] px-2.5 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg text-xs text-gray-700 dark:text-gray-300 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                  placeholder={canMarkAtt ? "Optional note…" : "No notes"}
+                                  readOnly={!canMarkAtt}
+                                  className="w-full max-w-[200px] px-2.5 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg text-xs text-gray-700 dark:text-gray-300 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400 disabled:opacity-50"
                                 />
                               </td>
                             </tr>
@@ -789,13 +930,15 @@ export default function AttendancePage() {
                         : <span className="text-green-600 dark:text-green-400">All students marked ✓</span>
                       }
                     </p>
-                    <button onClick={saveAttendance} disabled={saving || stats.total === stats.unmarked}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white disabled:opacity-50 hover:opacity-90 transition-all"
-                      style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-                    >
-                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                      {saving ? 'Saving…' : 'Save Attendance'}
-                    </button>
+                    {canMarkAtt && (
+                      <button onClick={saveAttendance} disabled={saving || stats.total === stats.unmarked}
+                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white disabled:opacity-50 hover:opacity-90 transition-all"
+                        style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
+                      >
+                        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                        {saving ? 'Saving…' : 'Save Attendance'}
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -813,7 +956,7 @@ export default function AttendancePage() {
                 <label className={LBL}>Class</label>
                 <select value={selClass} onChange={e => setSelClass(e.target.value)} className={SEL}>
                   <option value="">Select class</option>
-                  {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {uniqueClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div>
@@ -983,7 +1126,7 @@ export default function AttendancePage() {
                 <label className={LBL}>Class</label>
                 <select value={selClass} onChange={e => setSelClass(e.target.value)} className={SEL}>
                   <option value="">Select class</option>
-                  {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {uniqueClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div>
@@ -1105,61 +1248,95 @@ export default function AttendancePage() {
       {tab === 3 && (
         <div className="space-y-4 no-print">
 
-          {/* Filter bar */}
+          {/* Top Controls */}
           <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-700 p-4">
             <div className="flex flex-wrap gap-3 items-end">
               <div>
                 <label className={LBL}>Academic Year</label>
-                <select value={holAcYear} onChange={e => setHolAcYear(e.target.value)} className={SEL}>
+                <select value={holAcYear} onChange={e => { setHolAcYear(e.target.value); setHolPage(1); }} className={SEL}>
                   {AC_YEARS.map(y => <option key={y} value={y}>{y}</option>)}
                 </select>
               </div>
-              {canEdit && (
-                <>
-                  <button onClick={openBlankModal}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition-all"
-                    style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
-                  >
-                    <Plus className="h-4 w-4" /> Add Holiday
-                  </button>
-                  <button onClick={() => { setSelectedBulk(new Set()); setShowBulkModal(true); }}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-indigo-200 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
-                  >
-                    <CalendarX className="h-4 w-4" /> Add Bulk Holidays
-                  </button>
-                </>
+
+              {/* Weekly Off Settings */}
+              <div>
+              <label className={LBL}>Weekly Off</label>
+              <select
+              value={extraWeeklyOff === null ? 'null' : extraWeeklyOff}
+              onChange={e => {
+                const val = e.target.value === 'null' ? null : parseInt(e.target.value);
+                setExtraWeeklyOff(val);
+                if (user?.school_id) localStorage.setItem(`weekly_off_${user.school_id}`, String(val));
+                toast.success('Weekly off updated');
+              }}
+              disabled={!canEditHol}
+              className={SEL}
+              >
+              <option value="null">None</option>
+              {WEEKLY_DAY_NAMES.map((name, i) => i !== 0 && (
+                <option key={i} value={i}>{name}</option>
+              ))}
+              </select>
+              </div>
+
+              {canAddHol && (
+              <>
+              <button onClick={openBlankModal}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition-all"
+                style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
+              >
+                <Plus className="h-4 w-4" /> Add Holiday
+              </button>
+              <button onClick={() => { setSelectedBulk(new Set()); setShowBulkModal(true); }}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-indigo-200 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+              >
+                <CalendarX className="h-4 w-4" /> Add Bulk Holidays
+              </button>
+              </>
               )}
               {holLoading && <Loader2 className="h-5 w-5 animate-spin text-indigo-500" />}
+              </div>
+              </div>
+          {/* CHANGE 2: Holiday Summary Cards & Dashboard */}
+          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-700 p-4 shadow-sm space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+              {[
+                { label: 'Total Session Days', value: sessionStats.totalDays, color: 'bg-indigo-500', icon: Calendar },
+                { label: 'Working Days',       value: sessionStats.workingDays, color: 'bg-green-600',  icon: Users },
+                { label: 'Total Holidays',     value: sessionStats.actualHolidays, color: 'bg-red-500',   icon: CalendarX },
+                { label: 'Sundays',            value: sessionStats.sundays,        color: 'bg-gray-500',   icon: Calendar },
+                { label: 'Weekly Off',         value: sessionStats.otherOff,       color: 'bg-gray-400',   icon: Calendar },
+                { label: 'Events/Exams',       value: sessionStats.eventExams,     color: 'bg-blue-600',   icon: Info },
+                { label: 'Non-Working Hol',    value: sessionStats.nonWorkingHolidays, color: 'bg-orange-500', icon: CalendarX },
+              ].map(card => (
+                <div key={card.label} className="bg-gray-50/50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700 p-3 relative overflow-hidden group">
+                  <div className={`absolute top-0 right-0 w-12 h-12 -mr-5 -mt-5 rounded-full opacity-5 ${card.color}`} />
+                  <card.icon className={`h-4 w-4 mb-1.5 ${card.color.replace('bg-', 'text-')}`} />
+                  <p className="text-xl font-black text-gray-900 dark:text-white leading-tight">{card.value}</p>
+                  <p className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-tight mt-0.5">{card.label}</p>
+                </div>
+              ))}
             </div>
-          </div>
 
-          {/* Weekly Off Settings */}
-          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-700 p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Weekly Off Days</h3>
-              <span className="text-xs text-gray-400">Saved automatically per school</span>
+            {/* Holidays Per Month Row */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2 px-4 bg-indigo-50/30 dark:bg-indigo-900/10 rounded-xl border border-indigo-100/50 dark:border-indigo-900/20">
+              <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-1.5">
+                <BarChart3 className="h-3 w-3" /> Holidays per month:
+              </span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {sessionStats.months.map(({ year, month }, i) => {
+                  const mKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+                  const count = sessionStats.monthCounts[mKey] || 0;
+                  return (
+                    <div key={mKey} className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">{MONTH_SHORT[month]}:</span>
+                      <span className={`text-[11px] font-black ${count > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-300 dark:text-gray-600'}`}>{count}</span>
+                      {i < sessionStats.months.length - 1 && <span className="text-gray-200 dark:text-gray-800 ml-1 font-light">|</span>}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {WEEKLY_DAY_NAMES.map((day, i) => {
-                const checked = weeklyOff.includes(i);
-                return (
-                  <button key={i} onClick={() => canEdit && toggleWeeklyOff(i)} disabled={!canEdit}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all disabled:cursor-default ${
-                      checked
-                        ? 'bg-gray-600 dark:bg-gray-500 text-white border-gray-600 dark:border-gray-500'
-                        : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-gray-400'
-                    }`}
-                  >
-                    {day}
-                  </button>
-                );
-              })}
-            </div>
-            {weeklyOff.length > 0 && (
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
-                {weeklyOff.map(d => WEEKLY_DAY_NAMES[d]).join(', ')} marked as weekly off (shown gray in calendar)
-              </p>
-            )}
           </div>
 
           {/* Academic Year Calendar Grid */}
@@ -1195,85 +1372,190 @@ export default function AttendancePage() {
                   key={`${year}-${month}`}
                   year={year} month={month}
                   holidayMap={holidayMap}
-                  weeklyOff={weeklyOff}
+                  weeklyOff={weeklyOffDays}
                   todayStr={todayStr}
-                  onDateClick={canEdit ? openDateModal : () => {}}
+                  onDateClick={canEditHol ? openDateModal : () => {}}
                 />
-              ))}
-            </div>
-          </div>
+                ))}
+                </div>
+                </div>
 
-          {/* Holidays List */}
-          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden">
-            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-              <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-                Holidays List — {holAcYear}
-                <span className="ml-2 text-xs font-normal text-gray-400">({sortedHolidays.length} total)</span>
-              </p>
-            </div>
-            {sortedHolidays.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12">
-                <CalendarX className="h-8 w-8 text-gray-300 dark:text-gray-600 mb-2" />
-                <p className="text-sm text-gray-500 dark:text-gray-400">No holidays added for {holAcYear}</p>
-                {canEdit && (
-                  <button onClick={openBlankModal}
-                    className="mt-3 text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
+                {/* Holidays List */}
+                <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden shadow-sm">
+                <div className="px-4 py-4 border-b border-gray-100 dark:border-gray-700 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Holidays List — {holAcYear}</h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Manage and filter holiday records</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-black rounded-full border border-indigo-100 dark:border-indigo-800 uppercase tracking-tighter">
+                    {filteredHolidays.length} Found
+                  </span>
+                </div>
+                </div>
+
+                {/* CHANGE 1: Filter bar */}
+                <div className="flex flex-wrap gap-3 items-end">
+                <div className="flex-1 min-w-[200px] relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="Search holiday name..."
+                    value={holSearch}
+                    onChange={e => { setHolSearch(e.target.value); setHolPage(1); }}
+                    className={SEL + ' w-full pl-9'}
+                  />
+                </div>
+                <div className="w-full sm:w-auto">
+                  <label className={LBL}>Month</label>
+                  <select
+                    value={holFilterMonth}
+                    onChange={e => { setHolFilterMonth(e.target.value); setHolPage(1); }}
+                    className={SEL + ' w-full sm:w-auto'}
                   >
-                    + Add first holiday
+                    <option value="all">All Months</option>
+                    {MONTHS.map((m, i) => (
+                      <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="w-full sm:w-auto">
+                  <label className={LBL}>Type</label>
+                  <select
+                    value={holFilterType}
+                    onChange={e => { setHolFilterType(e.target.value); setHolPage(1); }}
+                    className={SEL + ' w-full sm:w-auto'}
+                  >
+                    <option value="all">All Types</option>
+                    {Object.entries(HOLIDAY_TYPE_LABELS).map(([val, label]) => (
+                      <option key={val} value={val}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  onClick={() => { setHolFilterMonth('all'); setHolFilterType('all'); setHolSearch(''); setHolPage(1); }}
+                  className="p-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 transition-colors"
+                  title="Clear Filters"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+                </div>
+                </div>
+
+                {filteredHolidays.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+                <div className="h-16 w-16 bg-gray-50 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4">
+                  <Filter className="h-8 w-8 text-gray-300 dark:text-gray-600" />
+                </div>
+                <h4 className="text-sm font-bold text-gray-900 dark:text-white mb-1">No matching holidays</h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400 max-w-[200px]">Try adjusting your filters or search terms</p>
+                {(holFilterMonth !== 'all' || holFilterType !== 'all' || holSearch) && (
+                  <button
+                    onClick={() => { setHolFilterMonth('all'); setHolFilterType('all'); setHolSearch(''); setHolPage(1); }}
+                    className="mt-4 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  >
+                    Reset all filters
                   </button>
                 )}
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide w-12">#</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Date</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Day</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Holiday Name</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Type</th>
-                      {canEdit && <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
-                    {sortedHolidays.map((h, i) => {
-                      const ds = (h.date as string).split('T')[0];
-                      return (
-                        <tr key={h.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors">
-                          <td className="px-4 py-3 text-xs text-gray-400 tabular-nums">{i + 1}</td>
-                          <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white tabular-nums">{fmtDate(ds)}</td>
-                          <td className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{fmtDay(ds)}</td>
-                          <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">{h.name}</td>
-                          <td className="px-4 py-3">
-                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${HOLIDAY_BADGE[h.type] || HOLIDAY_BADGE.other}`}>
-                              {HOLIDAY_TYPE_LABELS[h.type] || h.type}
-                            </span>
-                          </td>
-                          {canEdit && (
-                            <td className="px-4 py-3 text-center">
-                              <div className="flex items-center justify-center gap-1.5">
-                                <button onClick={() => openDateModal(ds)}
-                                  className="p-1.5 rounded-lg text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors"
-                                  title="Edit"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                                <button onClick={() => handleDeleteHoliday(h.id)}
-                                  className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
-                                  title="Delete"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
+                </div>
+                ) : (
+                <>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
+                        <th className="px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest w-12">SN</th>
+                        <th className="px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Date</th>
+                        <th className="px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Day</th>
+                        <th className="px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Holiday Name</th>
+                        <th className="px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Type</th>
+                        {(canEditHol || canDeleteHol) && <th className="px-4 py-3 text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
+                      {paginatedHolidays.map((h, i) => {
+                        const ds = (h.date as string).split('T')[0];
+                        return (
+                          <tr key={h.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors group">
+                            <td className="px-4 py-3.5 text-xs text-gray-400 tabular-nums">{(holPage - 1) * 20 + i + 1}</td>
+                            <td className="px-4 py-3.5 text-sm font-bold text-gray-900 dark:text-white tabular-nums">{fmtDate(ds)}</td>
+                            <td className="px-4 py-3.5 text-sm text-gray-500 dark:text-gray-400 font-medium">{fmtDay(ds)}</td>
+                            <td className="px-4 py-3.5 text-sm text-gray-900 dark:text-white font-medium">{h.name}</td>
+                            <td className="px-4 py-3.5">
+                              <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-tight ${HOLIDAY_BADGE[h.type] || HOLIDAY_BADGE.other}`}>
+                                {HOLIDAY_TYPE_LABELS[h.type] || h.type}
+                              </span>
                             </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            {(canEditHol || canDeleteHol) && (
+                              <td className="px-4 py-3.5 text-center">
+                                <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  {canEditHol && (
+                                    <button onClick={() => openDateModal(ds)}
+                                      className="p-2 rounded-lg text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors"
+                                      title="Edit Holiday"
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </button>
+                                  )}
+                                  {canDeleteHol && (
+                                    <button onClick={() => handleDeleteHoliday(h.id)}
+                                      className="p-2 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                                      title="Delete Holiday"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>                
+                {/* Pagination & Count */}
+                <div className="px-4 py-3 border-t border-gray-100 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3 bg-gray-50/30 dark:bg-gray-800/30">
+                  <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+                    Showing {paginatedHolidays.length} of {filteredHolidays.length} holidays
+                  </p>
+                  
+                  {totalPages > 1 && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => setHolPage(p => Math.max(1, p - 1))}
+                        disabled={holPage === 1}
+                        className="p-2 rounded-lg border border-gray-200 dark:border-gray-700 disabled:opacity-30 hover:bg-white dark:hover:bg-gray-800 transition-colors"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <div className="flex items-center gap-1 px-2">
+                        {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
+                          <button
+                            key={p}
+                            onClick={() => setHolPage(p)}
+                            className={`h-8 w-8 rounded-lg text-xs font-bold transition-all ${
+                              holPage === p
+                                ? 'bg-indigo-600 text-white shadow-md'
+                                : 'text-gray-500 hover:bg-white dark:hover:bg-gray-800'
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => setHolPage(p => Math.min(totalPages, p + 1))}
+                        disabled={holPage === totalPages}
+                        className="p-2 rounded-lg border border-gray-200 dark:border-gray-700 disabled:opacity-30 hover:bg-white dark:hover:bg-gray-800 transition-colors"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -1402,15 +1684,41 @@ export default function AttendancePage() {
             </div>
 
             <div className="space-y-4">
-              <div>
-                <label className={LBL}>Date</label>
-                <input
-                  type="date" value={modalDate}
-                  onChange={e => !editHol && setModalDate(e.target.value)}
-                  readOnly={!!editHol}
-                  className={SEL + ' w-full ' + (editHol ? 'opacity-70 cursor-default' : '')}
-                />
+              {!editHol && (
+                <div className="flex gap-4 mb-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" checked={modalMode === 'single'} onChange={() => setModalMode('single')} className="h-4 w-4 text-indigo-600 focus:ring-indigo-500" />
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Single Date</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" checked={modalMode === 'range'} onChange={() => setModalMode('range')} className="h-4 w-4 text-indigo-600 focus:ring-indigo-500" />
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Date Range</span>
+                  </label>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-4">
+                <div>
+                  <label className={LBL}>{modalMode === 'range' ? 'From Date' : 'Date'}</label>
+                  <input
+                    type="date" value={modalDate}
+                    onChange={e => !editHol && setModalDate(e.target.value)}
+                    readOnly={!!editHol}
+                    className={SEL + ' w-full ' + (editHol ? 'opacity-70 cursor-default' : '')}
+                  />
+                </div>
+                {modalMode === 'range' && (
+                  <div>
+                    <label className={LBL}>To Date</label>
+                    <input
+                      type="date" value={modalToDate}
+                      onChange={e => setModalToDate(e.target.value)}
+                      className={SEL + ' w-full'}
+                    />
+                  </div>
+                )}
               </div>
+
               <div>
                 <label className={LBL}>Holiday Name</label>
                 <input
@@ -1432,6 +1740,19 @@ export default function AttendancePage() {
                 </select>
               </div>
 
+              {modalMode === 'range' && (
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" id="exclSun" checked={excludeSun} onChange={e => setExcludeSun(e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                  <label htmlFor="exclSun" className="text-xs text-gray-500 dark:text-gray-400 font-medium cursor-pointer">Exclude Sundays</label>
+                </div>
+              )}
+
+              {rangePreview && (
+                <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800 rounded-xl text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+                  {rangePreview}
+                </div>
+              )}
+
               <div className="flex items-center gap-3 pt-1">
                 {editHol && (
                   <button
@@ -1443,7 +1764,7 @@ export default function AttendancePage() {
                 )}
                 <button
                   onClick={saveHolidayModal}
-                  disabled={modalSaving || !modalDate || !modalName.trim()}
+                  disabled={modalSaving || !modalDate || !modalName.trim() || (modalMode === 'range' && !modalToDate)}
                   className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white disabled:opacity-50 hover:opacity-90 transition-all"
                   style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
                 >
