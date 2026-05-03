@@ -34,6 +34,7 @@ import {
   CreditCard,
   TrendingUp,
   CalendarCheck,
+  IndianRupee,
 } from 'lucide-react';
 import SearchModal from './components/SearchModal';
 
@@ -86,6 +87,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (typeof window === 'undefined') return true;
     const saved = localStorage.getItem('studentMenuOpen');
     return saved === null ? true : saved === 'true';
+  });
+  const [feeOpen, setFeeOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const saved = localStorage.getItem('nav_fee_open');
+    return saved === 'true';
   });
 
   /* search */
@@ -266,6 +272,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setStudentOpen(next);
     localStorage.setItem('studentMenuOpen', String(next));
   };
+  const toggleFee = () => {
+    const next = !feeOpen;
+    setFeeOpen(next);
+    localStorage.setItem('nav_fee_open', String(next));
+  };
   const toggleUsers = () => {
     const next = !usersOpen;
     setUsersOpen(next);
@@ -275,6 +286,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (['/dashboard/users', '/dashboard/roles', '/dashboard/permissions'].includes(pathname)) {
       setUsersOpen(true);
+    }
+    if (pathname.startsWith('/dashboard/fee')) {
+      setFeeOpen(true);
     }
   }, [pathname]);
 
@@ -417,6 +431,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       {canSeeModule('tc')         && <NavLink href="/dashboard/tc"         icon={Scroll}        label="Transfer Certificate" indent="pl-6" />}
                       {canSeeModule('id_cards')   && <NavLink href="/dashboard/id-cards"   icon={CreditCard}    label="ID Cards"             indent="pl-6" />}
                       {canSeeModule('promotions') && <NavLink href="/dashboard/promotions" icon={TrendingUp}    label="Promotions"           indent="pl-6" />}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ── Fee Management ── */}
+              {(isSuperAdmin || canSeeModule('fee')) && (
+                <div className="mt-2">
+                  <button onClick={toggleFee} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-150">
+                    <IndianRupee className="h-4 w-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
+                    Fee Management
+                    <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 dark:text-gray-500 transition-transform duration-200 ${feeOpen ? '' : '-rotate-90'}`} />
+                  </button>
+
+                  <div className={`overflow-hidden transition-all duration-200 ${feeOpen ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0'}`}>
+                    <div className="mt-0.5 space-y-0.5">
+                      <NavLink href="/dashboard/fee/fee-types"     icon={Settings}  label="Fee Types"     indent="pl-6" />
+                      <NavLink href="/dashboard/fee/fee-structure" icon={IndianRupee} label="Fee Structure" indent="pl-6" />
                     </div>
                   </div>
                 </div>

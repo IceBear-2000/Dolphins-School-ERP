@@ -1,4 +1,5 @@
 const { query } = require('../config/database');
+const { initDefaultFeeTypes } = require('./feeTypeController');
 
 // Get all schools — Super Admin only
 const getAllSchools = async (req, res) => {
@@ -98,6 +99,9 @@ const createSchool = async (req, res) => {
       [req.user.id, 'CREATE_SCHOOL', 'schools',
        JSON.stringify(result.rows[0]), result.rows[0].id]
     );
+
+    // Initialize default fee types for the new school
+    await initDefaultFeeTypes(result.rows[0].id);
 
     res.status(201).json({
       success: true,
