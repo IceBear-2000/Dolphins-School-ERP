@@ -54,6 +54,7 @@ const FREQ_LABEL: Record<string, string> = {
   monthly: 'Monthly',
   quarterly: 'Quarterly',
   one_time: 'One Time',
+  on_demand: 'On Demand',
 };
 
 export default function FeeStructurePage() {
@@ -112,6 +113,7 @@ export default function FeeStructurePage() {
 
   const calculateAnnualTotal = (cls: ClassData) => {
     return cls.fees.reduce((total, fee) => {
+      if (fee.frequency === 'on_demand') return total;
       const amount = getAmount(cls.class_id, fee.fee_type_id);
       if (fee.frequency === 'monthly') return total + (amount * 12);
       if (fee.frequency === 'quarterly') return total + (amount * 4);
@@ -182,6 +184,10 @@ export default function FeeStructurePage() {
     }
   };
 
+  // On Demand fees have no fixed structure — excluded from the grid
+  const structureFeeTypes = feeTypes.filter(ft => ft.frequency !== 'on_demand');
+  const onDemandFeeTypes = feeTypes.filter(ft => ft.frequency === 'on_demand');
+
   if (loading && classesData.length === 0) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -190,7 +196,7 @@ export default function FeeStructurePage() {
     );
   }
 
-  if (!loading && feeTypes.length === 0) {
+  if (!loading && structureFeeTypes.length === 0) {
     return (
       <div className="p-8 text-center bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
         <AlertCircle className="h-12 w-12 text-amber-500 mx-auto mb-4" />
@@ -262,7 +268,7 @@ export default function FeeStructurePage() {
             <thead>
               <tr className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700">
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase sticky left-0 bg-gray-50 dark:bg-gray-900 z-10">Class</th>
-                {feeTypes.map(ft => (
+                {structureFeeTypes.map(ft => (
                   <th key={ft.fee_type_id} className="px-6 py-4 text-xs font-bold text-gray-500 uppercase min-w-[150px]">
                     <div className="flex flex-col">
                       <span>{ft.fee_type_name}</span>
@@ -279,7 +285,7 @@ export default function FeeStructurePage() {
                   <td className="px-6 py-4 font-semibold text-gray-900 dark:text-gray-100 sticky left-0 bg-white dark:bg-gray-800 z-10 border-r border-gray-50 dark:border-gray-700/50">
                     {cls.class_name}
                   </td>
-                  {feeTypes.map(ft => {
+                  {structureFeeTypes.map(ft => {
                     const amount = getAmount(cls.class_id, ft.fee_type_id);
                     const dirty = isDirty(cls.class_id, ft.fee_type_id);
                     return (
@@ -320,7 +326,7 @@ export default function FeeStructurePage() {
             <tfoot>
               <tr className="bg-gray-50 dark:bg-gray-900/50 border-t border-gray-100 dark:border-gray-700 font-bold">
                 <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 uppercase sticky left-0 bg-gray-50 dark:bg-gray-900 z-10">Totals</td>
-                {feeTypes.map(ft => (
+                {structureFeeTypes.map(ft => (
                   <td key={ft.fee_type_id} className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">
                     ₹{calculateColumnTotal(ft.fee_type_id).toLocaleString()}
                   </td>
@@ -333,6 +339,20 @@ export default function FeeStructurePage() {
           </table>
         </div>
       </div>
+
+      {/* On Demand fee types note */}
+      {onDemandFeeTypes.length > 0 && (
+        <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-100 dark:border-orange-800 rounded-xl p-4 flex gap-3">
+          <Info className="h-5 w-5 text-orange-600 dark:text-orange-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-orange-900 dark:text-orange-300 uppercase tracking-wide">On Demand Fees Not Shown</p>
+            <p className="text-xs text-orange-700 dark:text-orange-400 leading-relaxed">
+              On Demand fees ({onDemandFeeTypes.map(f => f.fee_type_name).join(', ')}) are not part of the fee structure.
+              They can be charged directly at the time of fee collection.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Footer Hint */}
       <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 rounded-xl p-4 flex gap-3">

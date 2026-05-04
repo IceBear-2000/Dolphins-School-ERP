@@ -33,6 +33,10 @@ const createFeeType = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Name and frequency are required' });
     }
 
+    if (!['monthly', 'quarterly', 'one_time', 'on_demand'].includes(frequency)) {
+      return res.status(400).json({ success: false, message: 'Invalid frequency value' });
+    }
+
     const code = `MISC_${name.toUpperCase().replace(/\s+/g, '_')}_${Date.now()}`;
     const category = 'misc';
     const is_system = false;
@@ -79,25 +83,23 @@ const updateFeeType = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Fee type not found' });
     }
 
-    const current = currentResult.rows[0];
+    const ft = currentResult.rows[0];
 
-    let updateName = current.name;
-    let updateFrequency = current.frequency;
-    let updateIsActive = is_active !== undefined ? is_active : current.is_active;
-
-    if (current.is_system) {
-      // Cannot change name or frequency for system types
-    } else {
-      if (name) updateName = name;
-      if (frequency) updateFrequency = frequency;
+    if (frequency && !['monthly', 'quarterly', 'one_time', 'on_demand'].includes(frequency)) {
+      return res.status(400).json({ success: false, message: 'Invalid frequency value' });
     }
 
+    const newName = ft.is_system ? ft.name : (name || ft.name);
+    const canChangeFreq = !ft.is_system || ['TUITION', 'TRANSPORT', 'SPORTS'].includes(ft.code);
+    const newFreq = canChangeFreq ? (frequency || ft.frequency) : ft.frequency;
+    const newActive = is_active !== undefined ? is_active : ft.is_active;
+
     const result = await query(
-      `UPDATE fee_types 
-       SET name = $1, frequency = $2, is_active = $3
+      `UPDATE fee_types
+       SET name = $1, frequency = $2, is_active = $3, updated_at = NOW()
        WHERE id = $4 AND school_id = $5
        RETURNING *`,
-      [updateName, updateFrequency, updateIsActive, id, school_id]
+      [newName, newFreq, newActive, id, school_id]
     );
 
     const updated = result.rows[0];
@@ -106,7 +108,7 @@ const updateFeeType = async (req, res) => {
     await query(
       `INSERT INTO activity_logs (user_id, action, module, old_data, new_data, school_id)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [user_id, 'UPDATE', 'fee', JSON.stringify(current), JSON.stringify(updated), school_id]
+      [user_id, 'UPDATE', 'fee', JSON.stringify(ft), JSON.stringify(updated), school_id]
     );
 
     res.json({ success: true, feeType: updated });

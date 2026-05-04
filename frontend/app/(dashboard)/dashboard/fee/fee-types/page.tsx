@@ -136,6 +136,24 @@ export default function FeeTypesPage() {
     }
   };
 
+  const FrequencyDisplay = ({ frequency }: { frequency: string }) => {
+    if (frequency === 'on_demand') {
+      return (
+        <div className="flex items-center gap-1.5 text-sm text-orange-600 dark:text-orange-400">
+          <Clock className="h-3.5 w-3.5" />
+          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-50 dark:bg-orange-900/30">On Demand</span>
+        </div>
+      );
+    }
+    const labels: Record<string, string> = { monthly: 'Monthly', quarterly: 'Quarterly', one_time: 'One Time' };
+    return (
+      <div className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
+        <Clock className="h-3.5 w-3.5 text-gray-400" />
+        <span>{labels[frequency] ?? frequency}</span>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Toaster position="top-right" />
@@ -199,6 +217,7 @@ export default function FeeTypesPage() {
                 <option value="monthly">Monthly</option>
                 <option value="quarterly">Quarterly</option>
                 <option value="one_time">One Time</option>
+                <option value="on_demand">On Demand</option>
               </select>
             </div>
             <div className="flex items-end gap-2">
@@ -269,13 +288,9 @@ export default function FeeTypesPage() {
                             >
                               <option value="monthly">Monthly</option>
                               <option value="quarterly">Quarterly</option>
-                              <option value="one_time">One Time</option>
                             </select>
                           ) : (
-                            <div className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
-                              <Clock className="h-3.5 w-3.5 text-gray-400" />
-                              <span className="capitalize">{type.frequency.replace('_', ' ')}</span>
-                            </div>
+                            <FrequencyDisplay frequency={type.frequency} />
                           )}
                         </td>
                         <td className="px-6 py-4">
@@ -382,12 +397,10 @@ export default function FeeTypesPage() {
                                 <option value="monthly">Monthly</option>
                                 <option value="quarterly">Quarterly</option>
                                 <option value="one_time">One Time</option>
+                                <option value="on_demand">On Demand</option>
                               </select>
                             ) : (
-                              <div className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
-                                <Clock className="h-3.5 w-3.5 text-gray-400" />
-                                <span className="capitalize">{type.frequency.replace('_', ' ')}</span>
-                              </div>
+                              <FrequencyDisplay frequency={type.frequency} />
                             )}
                           </td>
                           <td className="px-6 py-4 text-center">
