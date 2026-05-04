@@ -11,7 +11,16 @@ const getFeeTypes = async (req, res) => {
         (SELECT COUNT(*) FROM fee_structures fs WHERE fs.fee_type_id = ft.id AND fs.school_id = ft.school_id) as structure_count
        FROM fee_types ft
        WHERE ft.school_id = $1
-       ORDER BY ft.is_system DESC, ft.created_at ASC`,
+       ORDER BY
+         CASE ft.code
+           WHEN 'TUITION'      THEN 1
+           WHEN 'TRANSPORT'    THEN 2
+           WHEN 'SPORTS'       THEN 3
+           WHEN 'ADMISSION'    THEN 4
+           WHEN 'REGISTRATION' THEN 5
+           WHEN 'MISC'         THEN 6
+           ELSE 7
+         END, ft.created_at ASC`,
       [school_id]
     );
     res.json({ success: true, feeTypes: result.rows });
@@ -90,7 +99,7 @@ const updateFeeType = async (req, res) => {
     }
 
     const newName = ft.is_system ? ft.name : (name || ft.name);
-    const canChangeFreq = !ft.is_system || ['TUITION', 'TRANSPORT', 'SPORTS'].includes(ft.code);
+    const canChangeFreq = !ft.is_system || ['TUITION', 'TRANSPORT', 'SPORTS'].includes(ft.code); // ADMISSION, REGISTRATION, MISC locked at one_time
     const newFreq = canChangeFreq ? (frequency || ft.frequency) : ft.frequency;
     const newActive = is_active !== undefined ? is_active : ft.is_active;
 
@@ -177,11 +186,12 @@ const deleteFeeType = async (req, res) => {
  */
 const initDefaultFeeTypes = async (school_id) => {
   const defaults = [
-    {name:'Tuition Fee', code:'TUITION', frequency:'monthly', is_system:true},
-    {name:'Transport Fee', code:'TRANSPORT', frequency:'monthly', is_system:true},
-    {name:'Sports Fee', code:'SPORTS', frequency:'monthly', is_system:true},
-    {name:'Admission Fee', code:'ADMISSION', frequency:'one_time', is_system:true},
-    {name:'MISC Fee', code:'MISC', frequency:'one_time', is_system:false}
+    {name:'Tuition Fee',      code:'TUITION',       frequency:'monthly',   is_system:true},
+    {name:'Transport Fee',    code:'TRANSPORT',     frequency:'monthly',   is_system:true},
+    {name:'Sports Fee',       code:'SPORTS',        frequency:'monthly',   is_system:true},
+    {name:'Admission Fee',    code:'ADMISSION',     frequency:'one_time',  is_system:true},
+    {name:'Registration Fee', code:'REGISTRATION',  frequency:'one_time',  is_system:true},
+    {name:'MISC Fee',         code:'MISC',          frequency:'one_time',  is_system:false}
   ];
 
   for (const item of defaults) {

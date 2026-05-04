@@ -131,7 +131,8 @@ export default function FeeTypesPage() {
       case 'TUITION': return 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300';
       case 'TRANSPORT': return 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300';
       case 'SPORTS': return 'bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300';
-      case 'ADMISSION': return 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300';
+      case 'ADMISSION':     return 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300';
+      case 'REGISTRATION':  return 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300';
       default: return 'bg-gray-50 text-gray-700 dark:bg-gray-900/30 dark:text-gray-300';
     }
   };
@@ -322,7 +323,7 @@ export default function FeeTypesPage() {
                                     <button onClick={() => handleToggleActive(type)} className="p-1.5 text-gray-400 hover:text-indigo-600 transition-colors" title={type.is_active ? 'Deactivate' : 'Activate'}>
                                       {type.is_active ? <ToggleRight className="h-5 w-5 text-indigo-600" /> : <ToggleLeft className="h-5 w-5" />}
                                     </button>
-                                    {type.code !== 'ADMISSION' && (
+                                    {!['ADMISSION', 'REGISTRATION'].includes(type.code) && (
                                       <button onClick={() => startEdit(type)} className="p-1.5 text-gray-400 hover:text-indigo-600 transition-colors" title="Edit Frequency">
                                         <Pencil className="h-4 w-4" />
                                       </button>
