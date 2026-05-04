@@ -29,7 +29,14 @@ const getFeeStructures = async (req, res) => {
        FROM fee_types 
        WHERE school_id = $1 AND is_active = true 
        AND code NOT IN ('TRANSPORT', 'SPORTS')
-       ORDER BY is_system DESC, created_at ASC`,
+       ORDER BY
+         CASE code
+           WHEN 'TUITION'      THEN 1
+           WHEN 'ADMISSION'    THEN 2
+           WHEN 'REGISTRATION' THEN 3
+           WHEN 'MISC'         THEN 4
+           ELSE 5
+         END, created_at ASC`,
       [school_id]
     );
     const feeTypes = feeTypesResult.rows;
