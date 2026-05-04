@@ -65,8 +65,8 @@ export default function FeeStructurePage() {
   const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
   
-  // Track edited values: { "classId-feeTypeId": amount }
-  const [editedValues, setEditedValues] = useState<Record<string, number>>({});
+  // Track edited values as strings: { "classId-feeTypeId": "amount" }
+  const [editedValues, setEditedValues] = useState<Record<string, string>>({});
 
   const sessionOptions = useMemo(() => getSessionOptions(), []);
 
@@ -91,21 +91,37 @@ export default function FeeStructurePage() {
   }, [session]);
 
   const handleAmountChange = (classId: number, feeTypeId: number, value: string) => {
-    const amount = value === '' ? 0 : parseInt(value) || 0;
     setEditedValues(prev => ({
       ...prev,
-      [`${classId}-${feeTypeId}`]: amount
+      [`${classId}-${feeTypeId}`]: value,
     }));
+  };
+
+  const handleAmountBlur = (classId: number, feeTypeId: number) => {
+    const key = `${classId}-${feeTypeId}`;
+    setEditedValues(prev => {
+      if (!(key in prev)) return prev;
+      const v = prev[key];
+      if (v === '' || v === '-') return { ...prev, [key]: '0' };
+      return prev;
+    });
   };
 
   const isDirty = (classId: number, feeTypeId: number) => {
     return `${classId}-${feeTypeId}` in editedValues;
   };
 
-  const getAmount = (classId: number, feeTypeId: number) => {
+  const getDisplayValue = (classId: number, feeTypeId: number): string => {
     const key = `${classId}-${feeTypeId}`;
     if (key in editedValues) return editedValues[key];
-    
+    const cls = classesData.find(c => c.class_id === classId);
+    const fee = cls?.fees.find(f => f.fee_type_id === feeTypeId);
+    return String(fee?.amount ?? 0);
+  };
+
+  const getAmount = (classId: number, feeTypeId: number): number => {
+    const key = `${classId}-${feeTypeId}`;
+    if (key in editedValues) return parseInt(editedValues[key]) || 0;
     const cls = classesData.find(c => c.class_id === classId);
     const fee = cls?.fees.find(f => f.fee_type_id === feeTypeId);
     return fee?.amount || 0;
@@ -132,14 +148,14 @@ export default function FeeStructurePage() {
     
     setSaving(true);
     try {
-      const structures = Object.entries(editedValues).map(([key, amount]) => {
+      const structures = Object.entries(editedValues).map(([key, rawValue]) => {
         const [classId, feeTypeId] = key.split('-').map(Number);
         const cls = classesData.find(c => c.class_id === classId);
         const fee = cls?.fees.find(f => f.fee_type_id === feeTypeId);
         return {
           class_id: classId,
           fee_type_id: feeTypeId,
-          amount,
+          amount: parseInt(rawValue) || 0,
           frequency: fee?.frequency || 'monthly'
         };
       });
@@ -254,7 +270,9 @@ export default function FeeStructurePage() {
                 className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Save All Changes
+                {Object.keys(editedValues).length > 0
+                  ? `Save Changes (${Object.keys(editedValues).length} cell${Object.keys(editedValues).length === 1 ? '' : 's'} edited)`
+                  : 'Save All Changes'}
               </button>
             </>
           )}
@@ -280,36 +298,39 @@ export default function FeeStructurePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
-              {classesData.map(cls => (
+              {classesData.map((cls, rowIdx) => (
                 <tr key={cls.class_id} className="hover:bg-gray-50/50 dark:hover:bg-gray-900/20 transition-colors">
                   <td className="px-6 py-4 font-semibold text-gray-900 dark:text-gray-100 sticky left-0 bg-white dark:bg-gray-800 z-10 border-r border-gray-50 dark:border-gray-700/50">
                     {cls.class_name}
                   </td>
-                  {structureFeeTypes.map(ft => {
-                    const amount = getAmount(cls.class_id, ft.fee_type_id);
+                  {structureFeeTypes.map((ft, colIdx) => {
+                    const displayVal = getDisplayValue(cls.class_id, ft.fee_type_id);
+                    const numVal = parseInt(displayVal) || 0;
                     const dirty = isDirty(cls.class_id, ft.fee_type_id);
                     return (
-                      <td key={ft.fee_type_id} className="px-6 py-4">
-                        <div className={`flex items-center gap-1 border rounded-lg overflow-hidden transition-all ${
-                          dirty 
-                            ? 'border-blue-500 ring-1 ring-blue-500 bg-blue-50/30' 
-                            : amount === 0 
-                              ? 'border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/30' 
-                              : 'border-gray-200 dark:border-gray-700'
+                      <td key={ft.fee_type_id} className="px-3 py-2">
+                        <div className={`flex items-center border rounded-lg overflow-hidden transition-all ${
+                          dirty
+                            ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20'
+                            : 'border-gray-200 dark:border-gray-700'
                         }`}>
-                          <span className="pl-3 text-gray-400 dark:text-gray-500 text-sm">₹</span>
+                          <span className="pl-3 text-gray-400 dark:text-gray-500 text-sm select-none">₹</span>
                           <input
                             type="number"
-                            value={amount === 0 && !dirty ? '' : amount}
+                            min="0"
+                            step="1"
+                            value={displayVal}
+                            tabIndex={rowIdx * structureFeeTypes.length + colIdx + 1}
                             onChange={(e) => handleAmountChange(cls.class_id, ft.fee_type_id, e.target.value)}
-                            placeholder="0"
-                            className="w-full py-2 pr-3 bg-transparent text-gray-900 dark:text-gray-100 text-sm outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            onFocus={(e) => e.target.select()}
+                            onBlur={() => handleAmountBlur(cls.class_id, ft.fee_type_id)}
+                            className="w-28 py-2 pr-3 text-right bg-transparent text-gray-900 dark:text-gray-100 text-sm outline-none focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             disabled={!can('fee', 'edit')}
                           />
                         </div>
-                        {ft.frequency !== 'one_time' && amount > 0 && (
-                          <p className="text-[10px] text-gray-400 mt-1">
-                            {ft.frequency === 'monthly' ? `₹${amount * 12}/year` : `₹${amount * 4}/year`}
+                        {ft.frequency !== 'one_time' && numVal > 0 && (
+                          <p className="text-[10px] text-gray-400 mt-1 text-right">
+                            {ft.frequency === 'monthly' ? `₹${(numVal * 12).toLocaleString()}/yr` : `₹${(numVal * 4).toLocaleString()}/yr`}
                           </p>
                         )}
                       </td>
