@@ -415,6 +415,12 @@ export default function NewStudentPage() {
   const [user, setUser]            = useState<any>(null);
   const [enrollPreview, setEnrollPreview] = useState<string>('');
 
+  // Transport
+  const [enrollTransport, setEnrollTransport]   = useState(false);
+  const [transportSlabs, setTransportSlabs]     = useState<{ id: number; label: string; monthly_amount: string }[]>([]);
+  const [transportSlabId, setTransportSlabId]   = useState('');
+  const [transportPickup, setTransportPickup]   = useState('');
+
   const f = <K extends keyof FormState>(k: K) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
       setF(p => ({ ...p, [k]: e.target.value }));
@@ -468,6 +474,14 @@ export default function NewStudentPage() {
       setSec([]);
     }
   }, [form.class_id]);
+
+  // Fetch active transport slabs whenever academic_year changes
+  useEffect(() => {
+    if (!form.academic_year) return;
+    api.get(`/fee/transport/slabs?session=${form.academic_year}`)
+      .then(r => setTransportSlabs((r.data.slabs || []).filter((s: any) => s.is_active)))
+      .catch(() => setTransportSlabs([]));
+  }, [form.academic_year]);
 
   // Auto-fill permanent address when "same" is toggled
   useEffect(() => {
@@ -555,8 +569,24 @@ export default function NewStudentPage() {
       }
 
       const res = await api.post('/students', body);
+      const newStudentId = res.data.student.id;
       setEnr(res.data.student.enrollment_no);
-      setNewId(res.data.student.id);
+      setNewId(newStudentId);
+
+      // Assign transport if enrolled
+      if (enrollTransport && transportSlabId) {
+        try {
+          await api.post('/fee/transport/assign', {
+            student_id:   newStudentId,
+            slab_id:      transportSlabId,
+            session:      form.academic_year,
+            pickup_point: transportPickup || undefined,
+          });
+        } catch {
+          toast.error('Student created but transport assignment failed — assign from Transport Setup page');
+        }
+      }
+
       setSucc(true);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to create student');
@@ -912,6 +942,47 @@ export default function NewStudentPage() {
             </select>
           </div>
         )}
+      </div>
+
+      {/* Transport */}
+      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Enrolled in Transport?</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Assign a distance slab for transport fee</p>
+          </div>
+          <Toggle on={enrollTransport} onToggle={() => { setEnrollTransport(v => !v); setTransportSlabId(''); setTransportPickup(''); }} />
+        </div>
+        {enrollTransport && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <Lbl req>Transport Slab</Lbl>
+              {transportSlabs.length === 0 ? (
+                <p className="text-xs text-amber-600 dark:text-amber-400 py-2">No active slabs for session {form.academic_year} — configure in Transport Setup</p>
+              ) : (
+                <select value={transportSlabId} onChange={e => setTransportSlabId(e.target.value)} className={iCls}>
+                  <option value="">Select slab</option>
+                  {transportSlabs.map(s => <option key={s.id} value={s.id}>{s.label} — ₹{Math.round(parseFloat(s.monthly_amount)).toLocaleString()}/mo</option>)}
+                </select>
+              )}
+            </div>
+            <div>
+              <Lbl>Pickup Point</Lbl>
+              <input value={transportPickup} onChange={e => setTransportPickup(e.target.value)} placeholder="e.g. Main Road Bus Stop" className={iCls} />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Sports placeholder */}
+      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Enrolled in Sports?</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Sports setup coming soon</p>
+          </div>
+          <Toggle on={false} onToggle={() => toast('Sports setup coming soon', { icon: '🏆' })} />
+        </div>
       </div>
 
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700">

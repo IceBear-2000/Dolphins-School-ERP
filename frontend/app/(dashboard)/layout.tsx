@@ -35,6 +35,7 @@ import {
   TrendingUp,
   CalendarCheck,
   IndianRupee,
+  Truck,
 } from 'lucide-react';
 import SearchModal from './components/SearchModal';
 
@@ -445,10 +446,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <ChevronDown className={`h-3.5 w-3.5 ml-auto text-gray-400 dark:text-gray-500 transition-transform duration-200 ${feeOpen ? '' : '-rotate-90'}`} />
                   </button>
 
-                  <div className={`overflow-hidden transition-all duration-200 ${feeOpen ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0'}`}>
+                  <div className={`overflow-hidden transition-all duration-200 ${feeOpen ? 'max-h-48 opacity-100' : 'max-h-0 opacity-0'}`}>
                     <div className="mt-0.5 space-y-0.5">
-                      <NavLink href="/dashboard/fee/fee-types"     icon={Settings}  label="Fee Types"     indent="pl-6" />
-                      <NavLink href="/dashboard/fee/fee-structure" icon={IndianRupee} label="Fee Structure" indent="pl-6" />
+                      <NavLink href="/dashboard/fee/fee-types"        icon={Settings}    label="Fee Types"        indent="pl-6" />
+                      <NavLink href="/dashboard/fee/fee-structure"    icon={IndianRupee} label="Fee Structure"    indent="pl-6" />
+                      <NavLink href="/dashboard/fee/transport-setup"  icon={Truck}       label="Transport Setup"  indent="pl-6" />
                     </div>
                   </div>
                 </div>

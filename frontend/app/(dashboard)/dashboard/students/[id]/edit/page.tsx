@@ -6,7 +6,7 @@ import api from '@/lib/api';
 import { getUser } from '@/lib/auth';
 import {
   ArrowLeft, ChevronLeft, ChevronRight, Check,
-  Loader2, Upload, X, Camera, Plus,
+  Loader2, Upload, X, Camera, Plus, Truck,
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -397,6 +397,13 @@ export default function EditStudentPage() {
   const [user, setUser]      = useState<any>(null);
   const [enrollmentNo, setEnrollmentNo] = useState('');
 
+  // Transport state
+  const [enrollTransport, setEnrollTransport]   = useState(false);
+  const [transportSlabs, setTransportSlabs]     = useState<{id:number;label:string;monthly_amount:string}[]>([]);
+  const [transportSlabId, setTransportSlabId]   = useState('');
+  const [transportPickup, setTransportPickup]   = useState('');
+  const [originalTransport, setOriginalTransport] = useState<{active:boolean;slab_id:string} | null>(null);
+
   // Prevents the class_id effect from clearing section_id on initial data load
   const skipSectionReset = useRef(false);
 
@@ -422,6 +429,28 @@ export default function EditStudentPage() {
 
         const s = studentRes.data.student;
         setEnrollmentNo(s.enrollment_no || '');
+
+        // Fetch existing transport assignment + slabs for this student's session
+        if (s.academic_year) {
+          try {
+            const [slabsRes, transportRes] = await Promise.all([
+              api.get(`/fee/transport/slabs?session=${s.academic_year}`),
+              api.get(`/fee/transport/students?session=${s.academic_year}&search=${encodeURIComponent(s.enrollment_no || '')}`),
+            ]);
+            setTransportSlabs((slabsRes.data.slabs || []).filter((sl: any) => sl.is_active));
+            const existing = (transportRes.data.students || []).find((st: any) => st.student_id === s.id);
+            if (existing) {
+              setEnrollTransport(true);
+              setTransportSlabId(String(existing.slab_id));
+              setTransportPickup(existing.pickup_point || '');
+              setOriginalTransport({ active: true, slab_id: String(existing.slab_id) });
+            } else {
+              setOriginalTransport({ active: false, slab_id: '' });
+            }
+          } catch {
+            // non-critical, silently skip
+          }
+        }
 
         // Fetch sections for this student's class
         if (s.class_id) {
@@ -530,6 +559,19 @@ export default function EditStudentPage() {
     setF(p => ({ ...p, section_id: '' }));
   }, [form.class_id]);
 
+  // Fetch transport slabs when academic year changes (skip initial — handled in load)
+  const isFirstAcademicYearRender = useRef(true);
+  useEffect(() => {
+    if (isFirstAcademicYearRender.current) { isFirstAcademicYearRender.current = false; return; }
+    if (!form.academic_year) { setTransportSlabs([]); return; }
+    api.get(`/fee/transport/slabs?session=${form.academic_year}`)
+      .then(r => setTransportSlabs((r.data.slabs || []).filter((s: any) => s.is_active)))
+      .catch(() => setTransportSlabs([]));
+    setTransportSlabId('');
+    setTransportPickup('');
+    setEnrollTransport(false);
+  }, [form.academic_year]);
+
   // Auto-fill permanent address
   useEffect(() => {
     if (form.same_address) {
@@ -607,6 +649,24 @@ export default function EditStudentPage() {
       body.is_pre_registered = form.is_pre_registered;
 
       await api.put(`/students/${id}`, body);
+
+      // Handle transport changes
+      const hadTransport = originalTransport?.active ?? false;
+      if (enrollTransport && transportSlabId) {
+        try {
+          await api.post('/fee/transport/assign', {
+            student_id: parseInt(id),
+            slab_id: transportSlabId,
+            session: form.academic_year,
+            pickup_point: transportPickup || undefined,
+          });
+        } catch { toast.error('Student updated but transport assignment failed'); }
+      } else if (hadTransport && !enrollTransport) {
+        try {
+          await api.delete(`/fee/transport/students/${id}?session=${form.academic_year}`);
+        } catch { toast.error('Student updated but transport removal failed'); }
+      }
+
       toast.success('Student updated successfully!');
       setTimeout(() => router.push(`/dashboard/students/${id}`), 800);
     } catch (err: any) {
@@ -943,6 +1003,50 @@ export default function EditStudentPage() {
           <Lbl>Admission Date</Lbl>
           <input type="date" className={iCls} value={form.admission_date} onChange={f('admission_date')} />
         </div>
+      </div>
+
+      {/* Transport */}
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-700 p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Truck className="h-4 w-4 text-indigo-500" />
+            <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">Transport Service</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEnrollTransport(p => !p)}
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${enrollTransport ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-700'}`}
+          >
+            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${enrollTransport ? 'translate-x-6' : 'translate-x-1'}`} />
+          </button>
+        </div>
+        {enrollTransport && (
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <Lbl req>Distance Slab</Lbl>
+              <select className={iCls} value={transportSlabId} onChange={e => setTransportSlabId(e.target.value)}>
+                <option value="">Select slab</option>
+                {transportSlabs.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.label} — ₹{parseFloat(s.monthly_amount).toLocaleString('en-IN')}/mo
+                  </option>
+                ))}
+              </select>
+              {transportSlabs.length === 0 && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">No slabs configured for this session</p>
+              )}
+            </div>
+            <div>
+              <Lbl>Pickup Point</Lbl>
+              <input
+                className={iCls}
+                value={transportPickup}
+                onChange={e => setTransportPickup(e.target.value)}
+                placeholder="e.g. Main Gate, Bus Stop A"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 border border-gray-100 dark:border-gray-700">
