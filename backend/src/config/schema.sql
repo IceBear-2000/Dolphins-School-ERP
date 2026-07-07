@@ -50,6 +50,9 @@ CREATE TABLE IF NOT EXISTS users (
   delete_requested_at TIMESTAMP,
   last_login TIMESTAMP,
   created_by INTEGER,
+  must_change_password BOOLEAN DEFAULT false,
+  failed_attempts INTEGER DEFAULT 0,
+  locked_until TIMESTAMP,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
