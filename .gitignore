@@ -17,3 +17,11 @@ __pycache__/
 *.db
 .vscode/
 .idea/
+
+# local tool config (personal, machine-specific)
+.claude/settings.local.json
+**/.claude/settings.local.json
+
+# local analysis/tool caches, not part of the app
+/code-review-graph/
+.code-review-graph/
